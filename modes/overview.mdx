@@ -1,0 +1,81 @@
+---
+title: "All modes"
+description: "Career-Ops is a Claude Code slash command with 14 skill modes — from single offer evaluation to batch processing at scale."
+---
+
+Career-Ops is a Claude Code slash command with 14 skill modes. Each mode is a focused behavior: evaluate a single offer, generate an ATS-optimized PDF, scan portals for new listings, or process a batch of URLs in parallel. You can invoke them explicitly or just paste a job URL — career-ops auto-detects and runs the full pipeline.
+
+## Auto-detection
+
+Paste a URL or job description text directly into Claude Code without any sub-command. Career-ops detects it and runs the full pipeline automatically: archetype classification → A-F evaluation → report `.md` → tailored PDF → tracker entry.
+
+```
+/career-ops {paste URL or JD text}
+```
+
+This is the most common usage. All other modes are available when you need specific behavior.
+
+## All modes
+
+| Command | Trigger | Description |
+|---------|---------|-------------|
+| `/career-ops` | Run without arguments | Show all available commands |
+| `/career-ops {JD}` | Paste URL or JD text | Full auto-pipeline: evaluate + PDF + tracker |
+| `/career-ops scan` | Explicit | Scan 45+ pre-configured portals for new offers |
+| `/career-ops pdf` | Explicit | Generate ATS-optimized CV tailored to a JD |
+| `/career-ops batch` | Explicit | Batch evaluate multiple offers via parallel `claude -p` workers |
+| `/career-ops tracker` | Explicit | View application status, scores, and statistics |
+| `/career-ops apply` | Explicit | Fill application forms with AI using your saved evaluation context |
+| `/career-ops pipeline` | Explicit | Process all pending URLs accumulated in `data/pipeline.md` |
+| `/career-ops contacto` | Explicit | Generate a LinkedIn outreach message for hiring managers or recruiters |
+| `/career-ops deep` | Explicit | Generate a structured deep research prompt for Perplexity/Claude |
+| `/career-ops training` | Explicit | Evaluate whether a course or certification is worth your time |
+| `/career-ops project` | Explicit | Score a portfolio project idea across 6 dimensions |
+| `/career-ops ofertas` | Paste multiple offers | Compare multiple offers on a 10-dimension weighted scoring matrix |
+| `oferta` | Paste single JD | Evaluate a single offer (A-F blocks) without the full auto-pipeline |
+
+## Mode overview
+
+<CardGroup cols={2}>
+  <Card title="Offer evaluation" icon="star" href="/modes/evaluate">
+    Structured A-F evaluation: role summary, CV match, level strategy, comp research, personalization plan, and STAR+R interview prep. Includes archetype detection and 10-dimension scoring.
+  </Card>
+  <Card title="PDF generation" icon="file-text" href="/modes/pdf-generation">
+    ATS-optimized CV generation pipeline. Keyword extraction, archetype-aware rewriting, Space Grotesk + DM Sans design, and Puppeteer-powered PDF output.
+  </Card>
+  <Card title="Portal scanner" icon="search" href="/modes/portal-scanner">
+    Three-level discovery: Playwright direct navigation, Greenhouse API, and broad WebSearch queries. 45+ pre-configured companies with deduplication against your history.
+  </Card>
+  <Card title="Batch processing" icon="layers" href="/modes/batch-processing">
+    Parallel evaluation of multiple offers using headless `claude -p` workers orchestrated by `batch-runner.sh`. Resumable via `batch-state.tsv`.
+  </Card>
+</CardGroup>
+
+### Other modes
+
+<CardGroup cols={2}>
+  <Card title="Pipeline" icon="list-checks">
+    Process the inbox of pending URLs in `data/pipeline.md`. Launches parallel sub-agents when 3+ URLs are queued.
+  </Card>
+  <Card title="Tracker" icon="table">
+    Read `data/applications.md` and display statistics: total applications, by status, average score, PDF coverage, and report coverage.
+  </Card>
+  <Card title="Apply" icon="pen-line">
+    Interactive form-filling assistant. Loads your saved evaluation report and generates copy-paste answers for every field in the application form.
+  </Card>
+  <Card title="Contacto" icon="linkedin">
+    LinkedIn outreach in 3 sentences: specific hook about the company, your most relevant quantified proof point, and a low-pressure ask. Max 300 characters.
+  </Card>
+  <Card title="Deep" icon="microscope">
+    Generates a structured 6-axis research prompt (AI strategy, recent moves, engineering culture, likely challenges, competitors, your angle) for Perplexity or another research tool.
+  </Card>
+  <Card title="Ofertas" icon="bar-chart">
+    Side-by-side comparison of multiple offers on a 10-dimension weighted matrix: North Star alignment, CV match, level, comp, growth trajectory, remote quality, company reputation, tech stack, time-to-offer, cultural signals.
+  </Card>
+  <Card title="Training" icon="graduation-cap">
+    Six-dimension evaluation of a course or certification: North Star alignment, recruiter signal, time cost, opportunity cost, risks, and whether it produces a demonstrable portfolio artifact.
+  </Card>
+  <Card title="Project" icon="hammer">
+    Score a portfolio project idea across 6 dimensions (signal for target roles, uniqueness, demo-ability, metric potential, time to MVP, STAR story potential) and get a BUILD / SKIP / PIVOT verdict.
+  </Card>
+</CardGroup>

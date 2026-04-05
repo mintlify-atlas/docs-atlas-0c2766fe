@@ -1,0 +1,133 @@
+---
+title: "What is Career-Ops"
+description: "Career-Ops is a Claude Code slash-command system that turns your terminal into an AI-powered job search pipeline — from offer evaluation to tailored CV generation to application tracking."
+---
+
+Career-Ops is not a standalone app. It is a set of Claude Code skill modes that run inside your existing Claude Code session. You configure it once with your CV, profile, and target portals, then interact with it by pasting job URLs or running slash commands directly in Claude.
+
+<Note>
+  Career-Ops was built and used to evaluate 740+ job offers, generate 100+ tailored CVs, and land a Head of Applied AI role. It is designed for quality over quantity — apply only where there's a real match.
+</Note>
+
+## How the pipeline works
+
+When you paste a job URL or description, Career-Ops runs the full pipeline automatically:
+
+```
+You paste a job URL or description
+        │
+        ▼
+┌──────────────────┐
+│  Archetype       │  Classifies: LLMOps / Agentic / PM / SA / FDE / Transformation
+│  detection       │
+└────────┬─────────┘
+         │
+┌────────▼─────────┐
+│  A-F evaluation  │  Match, gaps, comp research, STAR stories
+│  (reads cv.md)   │
+└────────┬─────────┘
+         │
+    ┌────┼────┐
+    ▼    ▼    ▼
+ Report  PDF  Tracker
+  .md   .pdf   .tsv
+```
+
+1. **Archetype detection** — Claude classifies the role against your configured archetypes (LLMOps, Agentic, PM, Solutions Architect, Forward Deployed Engineer, Transformation Lead, or your own custom set).
+2. **A-F evaluation** — A structured 6-block evaluation is produced: role summary, CV match, level strategy, comp research, personalization hooks, and interview prep (STAR+Reflection stories). Scoring uses 10 weighted dimensions.
+3. **PDF generation** — A keyword-injected, ATS-optimized CV is generated using the HTML template, Playwright, and your `cv.md` as the source of truth.
+4. **Tracker entry** — The report, score, PDF path, and status are written to `data/applications.md` via the TSV merge pipeline. No manual entry required.
+
+## All 14 modes
+
+<CardGroup cols={2}>
+  <Card title="Auto-pipeline" icon="bolt">
+    Paste any job URL or description — Career-Ops detects it and runs evaluate + PDF + tracker automatically.
+  </Card>
+  <Card title="oferta" icon="star">
+    Evaluate a single offer with the full 6-block A-F scoring system. Read from `cv.md` and `config/profile.yml`.
+  </Card>
+  <Card title="ofertas" icon="scale-balanced">
+    Compare two or more offers side by side across the same scoring dimensions.
+  </Card>
+  <Card title="pdf" icon="file-pdf">
+    Generate an ATS-optimized PDF CV tailored to a specific job description. Uses Space Grotesk + DM Sans template.
+  </Card>
+  <Card title="scan" icon="magnifying-glass">
+    Scan 45+ pre-configured company portals (Greenhouse, Ashby, Lever, Wellfound, and more) for new offers matching your target roles.
+  </Card>
+  <Card title="batch" icon="layer-group">
+    Evaluate 10+ offers in parallel using `claude -p` sub-agent workers. Results merge into the tracker automatically.
+  </Card>
+  <Card title="tracker" icon="table">
+    View and update the status of your application pipeline in `data/applications.md`.
+  </Card>
+  <Card title="apply" icon="pen-to-square">
+    Fill out application forms with AI-drafted answers. Always stops before submitting — you make the final call.
+  </Card>
+  <Card title="pipeline" icon="list-check">
+    Process a batch of pending URLs from `data/pipeline.md` in sequence.
+  </Card>
+  <Card title="contacto" icon="linkedin">
+    Generate a personalized LinkedIn outreach message for a recruiter or hiring manager at a target company.
+  </Card>
+  <Card title="deep" icon="building">
+    Run deep company research: funding, tech stack, culture, recent news, and open role patterns.
+  </Card>
+  <Card title="training" icon="graduation-cap">
+    Evaluate a course or certification against your target archetypes and gap analysis.
+  </Card>
+  <Card title="project" icon="code">
+    Evaluate a portfolio project for fit with a specific role or archetype. Produces a proof point summary.
+  </Card>
+  <Card title="Interview story bank" icon="book">
+    Accumulates STAR+Reflection stories across evaluations into `interview-prep/story-bank.md` — a growing set of master stories that can answer any behavioral question.
+  </Card>
+</CardGroup>
+
+## Onboarding flow
+
+Before any mode runs, Career-Ops checks that three required files exist. If any are missing, it enters onboarding mode and guides you through setup step by step:
+
+| File | Purpose | Required |
+|------|---------|----------|
+| `cv.md` | Your canonical CV in markdown — source of truth for all evaluations and PDFs | Yes |
+| `config/profile.yml` | Your identity, target roles, narrative, and compensation range | Yes |
+| `portals.yml` | Company and job board configuration for the portal scanner | Recommended |
+
+Claude can create `cv.md` from a paste, a LinkedIn URL, or a conversation. It can also populate `config/profile.yml` from your answers. You never need to touch raw YAML manually.
+
+## The Go dashboard TUI
+
+Career-Ops includes an optional terminal UI built with Go, Bubble Tea, and Lipgloss (Catppuccin Mocha theme). It lets you browse, filter, sort, and update your pipeline without opening any files.
+
+```bash
+cd dashboard
+go build -o career-dashboard .
+./career-dashboard
+```
+
+Features: 6 filter tabs, 4 sort modes, grouped and flat view, lazy-loaded report previews, and inline status changes.
+
+## Ethical use
+
+<Warning>
+  Career-Ops is designed for quality, not quantity. It will never submit an application on your behalf. It always stops before clicking Submit, Send, or Apply — you make the final call.
+</Warning>
+
+The scoring system is intentionally strict. If a role scores below 3.0/5, Career-Ops will say so and recommend skipping unless you have a specific reason. A well-targeted application to 5 companies beats a generic blast to 50 — for your sake and for the recruiter's.
+
+Key principles built into the system:
+
+- **Never auto-submit** — fill forms and draft answers, but always pause for your review.
+- **Discourage low-fit applications** — explicit warnings for scores below 3.0/5.
+- **Respect recruiters' time** — only send what's worth reading.
+- **No invented metrics** — every proof point is read from your actual `cv.md` and `article-digest.md`.
+
+## Designed to be customized by Claude
+
+The system is built so Claude can edit itself. Archetypes, scoring weights, negotiation scripts, portal lists, CV template design — all of it lives in plain files that Claude reads and writes.
+
+<Tip>
+  Open Claude Code in the project directory and ask: "Change the archetypes to backend engineering roles" or "Translate the modes to English." Claude knows exactly what to edit because it uses the same files it reads.
+</Tip>

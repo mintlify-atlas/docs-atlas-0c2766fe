@@ -1,0 +1,217 @@
+---
+title: "Portal configuration"
+description: "portals.yml configures the job scanner: which keywords to match, which search queries to run across job boards, and which company career pages to check directly."
+---
+
+`portals.yml` is the configuration file for `/career-ops scan`. It tells the scanner what titles to look for, which job boards to search, and which company pages to check directly with Playwright.
+
+## Setup
+
+```bash
+cp templates/portals.example.yml portals.yml
+```
+
+Then edit the three main sections to match your target roles. You can also ask Claude: **"Add these 5 companies to portals.yml"** or **"Update the keywords for data engineering roles"**.
+
+---
+
+## Configuration sections
+
+### 1. `title_filter`
+
+Controls which job titles the scanner keeps or discards.
+
+<ParamField path="title_filter.positive" type="string[]" required>
+  Keywords that must appear in a job title for the offer to be considered relevant (case-insensitive). At least one must match.
+
+  ```yaml
+  title_filter:
+    positive:
+      - "AI"
+      - "LLM"
+      - "Agent"
+      - "Solutions Architect"
+      - "Product Manager"
+      - "Automation"
+  ```
+</ParamField>
+
+<ParamField path="title_filter.negative" type="string[]">
+  Keywords that disqualify a title. If any match, the offer is skipped regardless of positive matches.
+
+  ```yaml
+  title_filter:
+    negative:
+      - "Junior"
+      - "Intern"
+      - ".NET"
+      - "Java "
+      - "iOS"
+      - "Blockchain"
+      - "COBOL"
+  ```
+</ParamField>
+
+<ParamField path="title_filter.seniority_boost" type="string[]">
+  Prefixes that add relevance signal but are not required. Useful for prioritizing senior results in aggregator queries.
+
+  ```yaml
+  title_filter:
+    seniority_boost:
+      - "Senior"
+      - "Staff"
+      - "Principal"
+      - "Lead"
+      - "Head"
+      - "Director"
+  ```
+</ParamField>
+
+---
+
+### 2. `search_queries`
+
+Each entry triggers a `WebSearch` with a `site:` filter targeting a specific job board. The scanner extracts title, URL, and company from results.
+
+<ParamField path="search_queries[].name" type="string" required>
+  Human-readable label for this query (shown in scan logs).
+</ParamField>
+
+<ParamField path="search_queries[].query" type="string" required>
+  The full search string, typically using `site:` to target a portal and quoted phrases to match role titles.
+
+  ```yaml
+  search_queries:
+    - name: Ashby — AI Engineer
+      query: 'site:jobs.ashbyhq.com "AI Engineer" OR "LLM Engineer" OR "Forward Deployed" remote'
+      enabled: true
+
+    - name: Greenhouse — SA & FDE
+      query: 'site:job-boards.greenhouse.io "Solutions Architect" OR "Forward Deployed" AI remote'
+      enabled: true
+  ```
+</ParamField>
+
+<ParamField path="search_queries[].enabled" type="boolean" default="true">
+  Set to `false` to skip a query without deleting it.
+</ParamField>
+
+The example file includes **19 pre-configured queries** covering AI engineers, Solutions Architects, Forward Deployed Engineers, No-Code/Automation, Voice AI, Contact Center AI, and GTM roles across Ashby, Greenhouse, Lever, Wellfound, Workable, and RemoteFront.
+
+---
+
+### 3. `tracked_companies`
+
+Companies whose career pages are checked directly using Playwright (or Greenhouse API for faster structured access).
+
+<ParamField path="tracked_companies[].name" type="string" required>
+  Company name shown in scan output.
+</ParamField>
+
+<ParamField path="tracked_companies[].careers_url" type="string" required>
+  The URL of the company's job board. Every entry must have this field.
+</ParamField>
+
+<ParamField path="tracked_companies[].api" type="string">
+  Greenhouse API endpoint for structured JSON access. Faster than Playwright for Greenhouse-hosted boards.
+
+  ```yaml
+  - name: Anthropic
+    careers_url: https://job-boards.greenhouse.io/anthropic
+    api: https://boards-api.greenhouse.io/v1/boards/anthropic/jobs
+    enabled: true
+  ```
+</ParamField>
+
+<ParamField path="tracked_companies[].scan_method" type="string" default="playwright">
+  How to scan this company. Options: `playwright` (default), `websearch`, `greenhouse_api`.
+</ParamField>
+
+<ParamField path="tracked_companies[].scan_query" type="string">
+  Used when `scan_method: websearch`. The WebSearch query for this specific company.
+</ParamField>
+
+<ParamField path="tracked_companies[].notes" type="string">
+  Free-text notes about the company (location, product focus, etc.). Used for context only.
+</ParamField>
+
+<ParamField path="tracked_companies[].enabled" type="boolean" default="true">
+  Set to `false` to skip this company without removing it from the file.
+</ParamField>
+
+---
+
+## Career URL patterns by platform
+
+| Platform | URL pattern |
+|----------|-------------|
+| Ashby | `https://jobs.ashbyhq.com/{slug}` |
+| Greenhouse (US) | `https://job-boards.greenhouse.io/{slug}` |
+| Greenhouse (EU) | `https://job-boards.eu.greenhouse.io/{slug}` |
+| Lever | `https://jobs.lever.co/{slug}` |
+| Custom | Company's own careers page URL |
+
+---
+
+## Pre-configured companies
+
+The example file ships with **45+ companies** ready to scan, grouped by category:
+
+<CardGroup cols={2}>
+  <Card title="AI Labs" icon="flask-conical">
+    Anthropic, OpenAI, Mistral, Cohere, LangChain, Pinecone
+  </Card>
+  <Card title="Voice AI" icon="mic">
+    ElevenLabs, PolyAI, Parloa, Hume AI, Deepgram, Vapi, Bland AI
+  </Card>
+  <Card title="AI Platforms" icon="layers">
+    Retool, Airtable, Vercel, Temporal, Glean, Arize AI
+  </Card>
+  <Card title="Contact Center" icon="headphones">
+    Ada, LivePerson, Sierra, Decagon, Talkdesk, Genesys
+  </Card>
+  <Card title="Enterprise" icon="building">
+    Salesforce, Twilio, Gong, Dialpad
+  </Card>
+  <Card title="LLMOps" icon="activity">
+    Langfuse, Weights & Biases, Lindy, Cognigy, Speechmatics
+  </Card>
+  <Card title="Automation" icon="zap">
+    n8n, Zapier, Make.com
+  </Card>
+  <Card title="European" icon="globe">
+    Factorial, Attio, Tinybird, Clarity AI, Travelperk
+  </Card>
+</CardGroup>
+
+**Job boards searched:** Ashby, Greenhouse, Lever, Wellfound, Workable, RemoteFront
+
+---
+
+## Adding companies
+
+<Tip>
+  Ask Claude to add companies for you: **"Add these 5 companies to portals.yml"** — then paste a list of company names or URLs. Claude will look up the correct careers page URL, identify the platform (Ashby/Greenhouse/Lever/custom), and add the entries with the right `scan_method`.
+</Tip>
+
+To add a company manually, append an entry to `tracked_companies`:
+
+```yaml
+# Greenhouse-hosted example
+- name: Acme Corp
+  careers_url: https://job-boards.greenhouse.io/acmecorp
+  api: https://boards-api.greenhouse.io/v1/boards/acmecorp/jobs
+  notes: "AI-first SaaS. Series C."
+  enabled: true
+
+# Ashby-hosted example
+- name: New Startup
+  careers_url: https://jobs.ashbyhq.com/newstartup
+  scan_method: websearch
+  scan_query: 'site:jobs.ashbyhq.com/newstartup'
+  enabled: true
+```
+
+<Note>
+  The scanner uses Playwright by default for Ashby and Lever companies. For Greenhouse companies with an `api:` field, it uses the structured JSON API — which is faster and more reliable than scraping.
+</Note>

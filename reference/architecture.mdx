@@ -1,0 +1,177 @@
+---
+title: "Architecture"
+description: "How Career-Ops works: system overview, evaluation flow, batch processing, data flow, and file naming conventions."
+---
+
+## System overview
+
+Career-Ops is built around a Claude Code agent that reads `CLAUDE.md` and the mode files in `modes/`, then orchestrates three independent execution paths depending on the task at hand.
+
+```text
+                    ┌─────────────────────────────────┐
+                    │         Claude Code Agent        │
+                    │   (reads CLAUDE.md + modes/*.md) │
+                    └──────────┬──────────────────────┘
+                               │
+            ┌──────────────────┼──────────────────────┐
+            │                  │                       │
+     ┌──────▼──────┐   ┌──────▼──────┐   ┌───────────▼────────┐
+     │ Single Eval  │   │ Portal Scan │   │   Batch Process    │
+     │ (auto-pipe)  │   │  (scan.md)  │   │   (batch-runner)   │
+     └──────┬──────┘   └──────┬──────┘   └───────────┬────────┘
+            │                  │                       │
+            │           ┌──────▼──────┐          ┌────▼─────┐
+            │           │ pipeline.md │          │ N workers│
+            │           │ (URL inbox) │          │ (claude -p)
+            │           └─────────────┘          └────┬─────┘
+            │                                          │
+     ┌──────▼──────────────────────────────────────────▼──────┐
+     │                    Output Pipeline                      │
+     │  ┌──────────┐  ┌────────────┐  ┌───────────────────┐  │
+     │  │ Report.md│  │  PDF (HTML  │  │ Tracker TSV       │  │
+     │  │ (A-F eval)│  │  → Puppeteer)│  │ (merge-tracker)  │  │
+     │  └──────────┘  └────────────┘  └───────────────────┘  │
+     └────────────────────────────────────────────────────────┘
+                               │
+                    ┌──────────▼──────────┐
+                    │  data/applications.md │
+                    │  (canonical tracker)  │
+                    └──────────────────────┘
+```
+
+### Components
+
+| Component | Description |
+|-----------|-------------|
+| **Claude Code Agent** | Reads `CLAUDE.md` and whichever `modes/*.md` file matches the current task. Orchestrates every other component — it is the only entry point. |
+| **Single Eval (auto-pipeline)** | Triggered when the user pastes a job URL or description directly. Runs the full evaluation, PDF generation, and tracker write in one shot. |
+| **Portal Scan (`scan.md`)** | Discovers new job offers by querying the portals configured in `portals.yml` (Greenhouse, Ashby, Lever, Wellfound, and more). Feeds discovered URLs into `pipeline.md`. |
+| **Batch Process (`batch-runner`)** | Reads `batch-input.tsv` and spawns N parallel `claude -p` workers, each processing one offer independently. Manages state in `batch-state.tsv` for resumability. |
+| **`pipeline.md`** | The URL inbox. Pending offer URLs land here (either manually or from a portal scan) and are processed sequentially by the `pipeline` mode. |
+| **Output Pipeline** | The three outputs every evaluation produces: a `Report.md` (A–F evaluation blocks), a PDF (ATS-optimized CV rendered via Playwright), and a Tracker TSV line written to `batch/tracker-additions/`. |
+| **`data/applications.md`** | The canonical application tracker — a single markdown table that is the source of truth for every application's status, score, and report link. Never edited directly to add entries; entries arrive via `merge-tracker.mjs`. |
+
+---
+
+## Evaluation flow (single offer)
+
+<Steps>
+  <Step title="Input">
+    The user pastes a job description (JD) as text, or provides a URL pointing to an offer.
+  </Step>
+  <Step title="Extract">
+    If a URL was given, Playwright navigates to it and takes a snapshot to extract the JD text. WebFetch is used as a fallback.
+
+    <Warning>
+      Never use WebSearch or WebFetch alone to verify whether an offer is still active. Always use Playwright (`browser_navigate` → `browser_snapshot`). A page showing only a footer/navbar without a job description means the offer is closed.
+    </Warning>
+  </Step>
+  <Step title="Classify">
+    The agent detects which of the 6 archetypes the role belongs to (e.g., LLMOps, Agentic, PM, SA, FDE, Transformation). The archetype determines which scoring weights and evaluation angle to apply.
+  </Step>
+  <Step title="Evaluate">
+    Six evaluation blocks are completed sequentially:
+
+    | Block | Content |
+    |-------|---------|
+    | **A** | Role summary |
+    | **B** | CV match — gaps identified and mitigation strategies |
+    | **C** | Level strategy |
+    | **D** | Compensation research (WebSearch) |
+    | **E** | CV personalization plan |
+    | **F** | Interview prep — STAR+R stories |
+  </Step>
+  <Step title="Score">
+    A weighted average is computed across 10 dimensions on a 1–5 scale. Scores below 3.0 are flagged as weak matches.
+  </Step>
+  <Step title="Report">
+    The evaluation is saved as `reports/{num}-{company}-{date}.md` using a 3-digit zero-padded sequential number (e.g., `042-acme-2025-01-15.md`).
+  </Step>
+  <Step title="PDF">
+    `generate-pdf.mjs` renders the personalized CV HTML template through Playwright/Chromium and exports an ATS-optimized PDF to `output/`.
+  </Step>
+  <Step title="Track">
+    A single TSV line is written to `batch/tracker-additions/{num}-{company-slug}.tsv`. Running `node merge-tracker.mjs` (or `npm run merge`) folds all pending additions into `data/applications.md`.
+  </Step>
+</Steps>
+
+---
+
+## Batch processing
+
+The batch system processes multiple offers in parallel using headless `claude -p` workers:
+
+```text
+batch-input.tsv    →  batch-runner.sh  →  N × claude -p workers
+(id, url, source)     (orchestrator)       (self-contained prompt)
+                           │
+                    batch-state.tsv
+                    (tracks progress)
+```
+
+Each worker is a fully self-contained headless Claude instance. It receives the full `batch/batch-prompt.md` as its context and independently produces:
+- A report `.md` file
+- A PDF in `output/`
+- A tracker TSV line in `batch/tracker-additions/`
+
+The orchestrator (`batch-runner.sh`) handles parallelism, state tracking, retries (up to `--max-retries`, default 2), and resume. After all workers complete, the script automatically calls `merge-tracker.mjs` and `verify-pipeline.mjs`.
+
+<Warning>
+  Never launch two or more Playwright-based agents in parallel. Playwright uses a shared browser instance — concurrent launches will conflict. The batch system defaults to `--parallel 1` for this reason. If you increase parallelism, be aware of this constraint.
+</Warning>
+
+---
+
+## Data flow
+
+Each configuration file feeds into a specific part of the pipeline:
+
+| File | Feeds into |
+|------|------------|
+| `cv.md` | Evaluation context — read at eval time to pull metrics and experience |
+| `article-digest.md` | Proof points for CV matching (optional but recommended) |
+| `config/profile.yml` | Candidate identity — name, email, target roles, salary range |
+| `portals.yml` | Scanner configuration — which companies and job boards to query |
+| `templates/states.yml` | Canonical status values — enforced by `merge-tracker.mjs` and `verify-pipeline.mjs` |
+| `templates/cv-template.html` | HTML template used by `generate-pdf.mjs` to render ATS-optimized CVs |
+
+<Note>
+  Never hardcode metrics (headcounts, percentages, hours) in mode files or prompt files. Always read them from `cv.md` and `article-digest.md` at evaluation time so the CV stays accurate as your experience evolves.
+</Note>
+
+---
+
+## File naming conventions
+
+| Output type | Pattern | Example |
+|-------------|---------|---------|
+| Reports | `{###}-{company-slug}-{YYYY-MM-DD}.md` | `042-acme-2025-01-15.md` |
+| PDFs | `cv-candidate-{company-slug}-{YYYY-MM-DD}.pdf` | `cv-candidate-acme-2025-01-15.pdf` |
+| Tracker TSVs | `batch/tracker-additions/{id}.tsv` | `batch/tracker-additions/042-acme.tsv` |
+
+Report numbers are sequential 3-digit zero-padded integers. The next number is always `max existing + 1`.
+
+---
+
+## Tech stack
+
+| Layer | Technology |
+|-------|------------|
+| Agent | Claude Code with custom modes (`modes/*.md`) and shared context (`CLAUDE.md`) |
+| PDF generation | Playwright (Chromium headless) rendering an HTML/CSS template |
+| Portal scanner | Playwright + Greenhouse API + WebSearch |
+| Dashboard TUI | Go + Bubble Tea + Lipgloss (Catppuccin Mocha theme) |
+| Data storage | Markdown tables (`applications.md`), YAML config, TSV batch files |
+| Runtime | Node.js (`.mjs` ES modules) |
+
+### Dashboard TUI
+
+The `dashboard/` directory contains a standalone Go application for visualizing the pipeline:
+
+```bash
+cd dashboard
+go build -o career-dashboard .
+./career-dashboard
+```
+
+Features: 6 filter tabs (All, Evaluated, Applied, Interview, Top ≥4, SKIP), 4 sort modes (Score, Date, Company, Status), grouped/flat view toggle, lazy-loaded report previews, and inline status picker.

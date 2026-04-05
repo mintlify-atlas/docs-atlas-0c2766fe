@@ -1,0 +1,179 @@
+---
+title: "Offer evaluation"
+description: "Structured A-F evaluation of a job offer: role summary, CV match, level strategy, comp research, personalization plan, and STAR+R interview prep."
+---
+
+The evaluation mode produces a complete, structured assessment of a job offer across 6 blocks (A–F). It reads your `cv.md` and `article-digest.md`, classifies the role into one of 6 archetypes, and adapts every block's framing to that archetype.
+
+## Auto-pipeline flow
+
+The most common way to trigger an evaluation is to paste a URL or JD text directly. Career-ops runs the full pipeline automatically.
+
+<Steps>
+  <Step title="Extract the JD">
+    If you paste a URL, career-ops fetches the job description using Playwright first (handles SPAs like Lever, Ashby, Greenhouse, Workday), then falls back to WebFetch for static pages, and finally WebSearch as a last resort. If you paste JD text directly, it's used as-is.
+  </Step>
+  <Step title="Detect archetype">
+    The role is classified into one of 6 archetypes. This determines which proof points to prioritize, how to rewrite the CV summary, and which STAR stories to prepare.
+  </Step>
+  <Step title="Run blocks A–F">
+    All 6 evaluation blocks are produced in sequence. Each block adapts its framing to the detected archetype.
+  </Step>
+  <Step title="Save report">
+    The full evaluation is saved to `reports/{###}-{company-slug}-{YYYY-MM-DD}.md` using a sequential 3-digit zero-padded number.
+  </Step>
+  <Step title="Generate PDF">
+    The ATS-optimized CV is generated using the full [PDF generation](/modes/pdf-generation) pipeline.
+  </Step>
+  <Step title="Update tracker">
+    A new entry is written to `batch/tracker-additions/{id}.tsv` and merged into `data/applications.md` by `node merge-tracker.mjs`.
+  </Step>
+</Steps>
+
+<Note>
+  If the score is below 3.0/5, career-ops explicitly recommends skipping the application. The system is designed for quality over quantity — a well-targeted application to 5 companies beats a generic blast to 50.
+</Note>
+
+## The 6 archetypes
+
+The archetype detected in step 0 determines how every subsequent block is framed.
+
+| Archetype | Thematic axes | What they hire for |
+|-----------|--------------|-------------------|
+| **AI Platform / LLMOps Engineer** | Evaluation, observability, reliability, pipelines | Someone who puts AI in production with metrics |
+| **Agentic Workflows / Automation** | HITL, tooling, orchestration, multi-agent | Someone who builds reliable agent systems |
+| **Technical AI Product Manager** | GenAI/Agents, PRDs, discovery, delivery | Someone who translates business to AI product |
+| **AI Solutions Architect** | Hyperautomation, enterprise, integrations | Someone who designs end-to-end AI architectures |
+| **AI Forward Deployed Engineer** | Client-facing, fast delivery, prototyping | Someone who delivers AI solutions to clients fast |
+| **AI Transformation Lead** | Change management, adoption, org enablement | Someone who leads AI transformation in an org |
+
+<Note>
+  These archetypes are defaults from the original author's AI career search. You can ask Claude to replace them with archetypes that match your own target roles — just say "change the archetypes to backend engineering roles" and Claude edits `modes/_shared.md` directly.
+</Note>
+
+## Evaluation blocks
+
+### Block A — Role summary
+
+A structured table with:
+
+| Field | Description |
+|-------|-------------|
+| Archetype detected | One of the 6 archetypes (or two if hybrid) |
+| Domain | platform / agentic / LLMOps / ML / enterprise |
+| Function | build / consult / manage / deploy |
+| Seniority | Detected level from the JD |
+| Remote | full / hybrid / onsite |
+| Team size | If mentioned in the JD |
+| TL;DR | One-sentence summary of what this role actually is |
+
+### Block B — CV match
+
+Career-ops reads `cv.md` and maps every JD requirement to exact lines from your CV.
+
+**Archetype-specific priorities:**
+- FDE → delivery speed and client-facing proof points
+- SA → system design and integration experience
+- PM → product discovery and metrics
+- LLMOps → evals, observability, pipelines
+- Agentic → multi-agent, HITL, orchestration
+- Transformation → change management, adoption, scaling
+
+For each gap identified, the block produces:
+1. Is it a hard blocker or a nice-to-have?
+2. Can you demonstrate adjacent experience?
+3. Is there a portfolio project that covers this gap?
+4. A concrete mitigation plan (cover letter phrasing, quick project, etc.)
+
+### Block C — Level strategy
+
+1. **Detected level** in the JD vs. your natural level for that archetype
+2. **"Sell senior without lying" plan** — specific phrases adapted to the archetype, concrete achievements to highlight, how to position founder experience as an advantage
+3. **"If they downlevel me" plan** — accept if comp is fair, negotiate a 6-month review, define clear promotion criteria
+
+### Block D — Comp research
+
+Uses WebSearch to pull:
+- Current salary data from Glassdoor, Levels.fyi, and Blind
+- The company's compensation reputation
+- Demand trends for the role
+
+Results are presented in a table with sources cited. If data is unavailable, the block says so rather than inventing figures.
+
+### Block E — Personalization plan
+
+A prioritized table of CV and LinkedIn changes to maximize match with this specific JD:
+
+| # | Section | Current state | Proposed change | Why |
+|---|---------|---------------|-----------------|-----|
+| 1 | Summary | ... | ... | ... |
+| ... | ... | ... | ... | ... |
+
+Produces top 5 CV changes and top 5 LinkedIn changes.
+
+### Block F — Interview prep
+
+6–10 STAR+R stories mapped to specific JD requirements. The **Reflection** column is what separates senior candidates from junior ones — it captures what was learned or what would be done differently.
+
+| # | JD requirement | STAR+R story | S | T | A | R | Reflection |
+|---|---------------|-------------|---|---|---|---|------------|
+
+**Additional outputs in Block F:**
+- 1 recommended case study (which of your projects to present and how to frame it)
+- Red-flag questions and how to answer them (e.g., "why did you sell your company?", "do you have direct reports?")
+- Stories selected and framed according to the detected archetype
+- New stories appended to `interview-prep/story-bank.md` — this builds a reusable bank of 5–10 master stories over time
+
+## Scoring system
+
+The global score is a weighted average across 10 dimensions, rated 1–5:
+
+| Dimension | Weight |
+|-----------|--------|
+| North Star alignment | 25% |
+| CV match | 15% |
+| Level (senior+) | 15% |
+| Estimated comp | 10% |
+| Growth trajectory | 10% |
+| Remote quality | 5% |
+| Company reputation | 5% |
+| Tech stack modernity | 5% |
+| Speed to offer | 5% |
+| Cultural signals | 5% |
+
+Red flags reduce the score when present. A score of 5 on comp means top quartile for the market; a 1 means well below market.
+
+## Report output
+
+The full evaluation is saved to `reports/{###}-{company-slug}-{YYYY-MM-DD}.md`:
+
+```markdown
+# Evaluation: {Company} — {Role}
+
+**Date:** {YYYY-MM-DD}
+**Archetype:** {detected}
+**Score:** {X/5}
+**URL:** {original offer URL}
+**PDF:** {path or pending}
+
+---
+
+## A) Role Summary
+## B) CV Match
+## C) Level Strategy
+## D) Comp Research
+## E) Personalization Plan
+## F) Interview Prep
+
+## G) Draft Application Answers
+(only if score >= 4.5)
+
+---
+
+## Extracted keywords
+(15–20 JD keywords for ATS optimization)
+```
+
+<Note>
+  Section G (draft application answers) is only generated when the score is 4.5 or higher. The tone follows a "I'm choosing you" framework: confident, specific, and backed by proof — not generic enthusiasm.
+</Note>

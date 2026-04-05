@@ -1,0 +1,167 @@
+---
+title: "Portal scanner"
+description: "Three-level job discovery: Playwright direct navigation, Greenhouse API, and broad WebSearch queries. 45+ pre-configured companies with deduplication against your history."
+---
+
+The scanner discovers new job listings across configured portals and company career pages, filters them by title relevance, deduplicates against your history, and adds new offers to `data/pipeline.md` for evaluation.
+
+```
+/career-ops scan
+```
+
+<Warning>
+  Playwright uses a single shared browser instance. **Never run two scan agents in parallel.** If you need parallel processing of already-discovered URLs, use `/career-ops batch` instead.
+</Warning>
+
+## Three-level discovery
+
+The scanner runs all three levels on every scan. Results are aggregated and deduplicated at the end.
+
+### Level 1 — Playwright direct (primary)
+
+For each company in `tracked_companies` with a `careers_url`, career-ops navigates directly to the company's career page with Playwright (`browser_navigate` + `browser_snapshot`) and reads all visible job listings.
+
+This is the most reliable method because:
+- It sees the page in real time, not cached Google results
+- It works with SPAs (Ashby, Lever, Workday, Greenhouse job boards)
+- It detects new offers instantly
+- It doesn't depend on Google's indexing schedule
+
+If a company doesn't have a `careers_url` yet, career-ops finds it, saves it to `portals.yml`, and uses it for all future scans.
+
+**Known URL patterns by platform:**
+
+| Platform | URL pattern |
+|----------|-------------|
+| Ashby | `https://jobs.ashbyhq.com/{slug}` |
+| Greenhouse | `https://job-boards.greenhouse.io/{slug}` |
+| Lever | `https://jobs.lever.co/{slug}` |
+| Custom | Company's own careers page |
+
+### Level 2 — Greenhouse API (complementary)
+
+For companies using Greenhouse, the JSON API at `boards-api.greenhouse.io/v1/boards/{slug}/jobs` returns clean structured data without requiring Playwright rendering. Faster than Level 1 for Greenhouse companies, used as a complement.
+
+### Level 3 — WebSearch queries (broad discovery)
+
+The `search_queries` in `portals.yml` use `site:` filters to search across an entire job board at once (all Ashby companies, all Greenhouse companies, etc.). Useful for discovering companies not yet in `tracked_companies`, but results may be slightly stale compared to Levels 1 and 2.
+
+**Execution priority:**
+1. Level 1: Playwright → all `tracked_companies` with `careers_url`
+2. Level 2: API → all `tracked_companies` with `api:` configured
+3. Level 3: WebSearch → all `search_queries` with `enabled: true`
+
+## Title filtering
+
+Before adding offers to the pipeline, every listing is filtered using `title_filter` from `portals.yml`:
+
+- At least one `positive` keyword must appear in the title (case-insensitive)
+- Zero `negative` keywords may appear in the title
+- `seniority_boost` keywords give priority but are not required
+
+Filtered-out titles are recorded in `scan-history.tsv` with status `skipped_title` for transparency.
+
+## Deduplication
+
+Offers are deduplicated against three sources before being added to the pipeline:
+
+| Source | What it checks |
+|--------|---------------|
+| `data/scan-history.tsv` | Exact URL already seen in a previous scan |
+| `data/applications.md` | Company + normalized role already evaluated |
+| `data/pipeline.md` | Exact URL already in pending or processed items |
+
+Duplicates are recorded in `scan-history.tsv` with status `skipped_dup`.
+
+## Scan history format
+
+`data/scan-history.tsv` tracks every URL seen across all scans:
+
+```text
+url	first_seen	portal	title	company	status
+https://jobs.ashbyhq.com/example/123	2026-02-10	Ashby — AI PM	Senior AI PM	Example Co	added
+https://boards.greenhouse.io/bigco/jobs/456	2026-02-10	Greenhouse — SA	Junior Dev	BigCo	skipped_title
+https://jobs.lever.co/oldco/789	2026-02-10	Ashby — AI PM	SA AI	OldCo	skipped_dup
+```
+
+## Pre-configured companies
+
+The scanner ships with 45+ companies across 8 categories. Copy `templates/portals.example.yml` to `portals.yml` to activate them:
+
+| Category | Companies |
+|----------|-----------|
+| **AI Labs** | Anthropic, OpenAI, Mistral, Cohere, LangChain, Pinecone |
+| **Voice AI** | ElevenLabs, PolyAI, Parloa, Hume AI, Deepgram, Vapi, Bland AI |
+| **AI Platforms** | Retool, Airtable, Vercel, Temporal, Glean, Arize AI |
+| **Contact Center** | Ada, LivePerson, Sierra, Decagon, Talkdesk, Genesys |
+| **Enterprise** | Salesforce, Twilio, Gong, Dialpad |
+| **LLMOps** | Langfuse, Weights & Biases, Lindy, Cognigy, Speechmatics |
+| **Automation** | n8n, Zapier, Make.com |
+| **European** | Factorial, Attio, Tinybird, Clarity AI, Travelperk |
+
+**Job boards searched:** Ashby, Greenhouse, Lever, Wellfound, Workable, RemoteFront
+
+## Output format
+
+After every scan, career-ops prints a summary:
+
+```text
+Portal Scan — {YYYY-MM-DD}
+━━━━━━━━━━━━━━━━━━━━━━━━━━
+Queries executed: N
+Offers found: N total
+Filtered by title: N relevant
+Duplicates: N (already evaluated or in pipeline)
+New added to pipeline.md: N
+
+  + Example Co | Senior AI PM | Ashby — AI PM
+  ...
+
+→ Run /career-ops pipeline to evaluate the new offers.
+```
+
+New offers are added to `data/pipeline.md` in this format:
+
+```markdown
+## Pending
+- [ ] https://jobs.ashbyhq.com/example/123 | Example Co | Senior AI PM
+```
+
+## portals.yml structure
+
+```yaml
+title_filter:
+  positive:
+    - AI
+    - Machine Learning
+    - LLM
+  negative:
+    - Intern
+    - Junior
+  seniority_boost:
+    - Senior
+    - Staff
+    - Principal
+    - Head of
+
+tracked_companies:
+  - name: Anthropic
+    careers_url: https://job-boards.greenhouse.io/anthropic
+    enabled: true
+  - name: ElevenLabs
+    careers_url: https://jobs.ashbyhq.com/elevenlabs
+    api: https://boards-api.greenhouse.io/v1/boards/elevenlabs/jobs
+    enabled: true
+
+search_queries:
+  - name: Ashby — AI PM
+    query: site:jobs.ashbyhq.com "AI" "Product Manager"
+    enabled: true
+  - name: Greenhouse — Solutions Architect
+    query: site:boards.greenhouse.io "AI" "Solutions Architect"
+    enabled: true
+```
+
+<Tip>
+  Add companies you want to follow closely to `tracked_companies` with their `careers_url`. Use `search_queries` for broad discovery across entire job boards. Disable noisy queries with `enabled: false` rather than deleting them.
+</Tip>

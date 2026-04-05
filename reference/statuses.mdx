@@ -1,0 +1,143 @@
+---
+title: "Application statuses"
+description: "Canonical status values for the career-ops tracker, lifecycle flow, strict formatting rules, and how normalize-statuses.mjs keeps data clean."
+---
+
+## Source of truth
+
+The file `templates/states.yml` is the single source of truth for all valid status values. Both the pipeline scripts (`merge-tracker.mjs`, `verify-pipeline.mjs`) and the dashboard TUI read this file directly. If a status is not defined there, it will be rejected or normalized on the next pipeline run.
+
+```yaml
+# templates/states.yml (excerpt)
+states:
+  - id: evaluated
+    label: Evaluated
+    aliases: [evaluada]
+    description: Offer evaluated with report, pending decision
+
+  - id: applied
+    label: Applied
+    aliases: [aplicado, enviada, aplicada, sent]
+    description: Application submitted
+  # ...
+```
+
+---
+
+## Canonical statuses
+
+| Status | When to use |
+|--------|-------------|
+| `Evaluated` | Evaluation report completed. Pending the candidate's decision on whether to apply. |
+| `Applied` | Application has been submitted to the company. |
+| `Responded` | The company has responded (acknowledgement, screening call request, or any reply that is not yet an interview). |
+| `Interview` | An active interview process is underway (any stage). |
+| `Offer` | A formal offer has been received. |
+| `Rejected` | The company rejected the application. |
+| `Discarded` | The candidate decided not to proceed, or the offer was closed/cancelled externally. |
+| `SKIP` | The role clearly does not fit. Do not apply; proactively skip without evaluation. |
+
+### Discarded vs SKIP
+
+These two terminal statuses cover different scenarios:
+
+- **`Discarded`** — the candidate or company ended an active process. Use this when an offer was evaluated (or even applied to), but was subsequently closed, cancelled, or the candidate decided not to proceed.
+- **`SKIP`** — the role is an obvious mismatch. Use this proactively, before spending time on a full evaluation. The offer lands in the tracker but is immediately dismissed.
+
+---
+
+## Strict formatting rules
+
+<Warning>
+  Violating any of these rules will cause `verify-pipeline.mjs` to report errors.
+</Warning>
+
+1. **No markdown bold.** The status field must be plain text. `**Applied**` will be flagged.
+2. **No dates in the status field.** Dates belong in the `Date` column. `Applied 2025-01-15` is invalid.
+3. **No extra text.** Commentary, context, or qualifiers belong in the `Notes` column. The status field holds exactly one canonical value.
+
+**Correct:**
+```
+| 42 | 2025-01-15 | Acme | Staff Eng | 4.2/5 | Applied | ✅ | [42](reports/042-acme-2025-01-15.md) | Strong match |
+```
+
+**Incorrect:**
+```
+| 42 | 2025-01-15 | Acme | Staff Eng | 4.2/5 | **Applied** 2025-01-15 | ✅ | ...
+```
+
+---
+
+## Status in the tracker table
+
+The status field is column 6 (0-indexed: column index 5) in `data/applications.md`:
+
+```
+| #  | Date       | Company | Role       | Score | Status   | PDF | Report | Notes |
+|----|------------|---------|------------|-------|----------|-----|--------|-------|
+| 42 | 2025-01-15 | Acme    | Staff Eng  | 4.2/5 | Applied  | ✅  | [42](…)| …     |
+```
+
+<Note>
+  The TSV format used in `batch/tracker-additions/` writes status **before** score (`status\tscore`), while the applications.md table stores score **before** status (`score | status`). The `merge-tracker.mjs` script handles this column swap automatically.
+</Note>
+
+---
+
+## Typical lifecycle
+
+```text
+Evaluated → Applied → Responded → Interview → Offer
+                                            ↘ Rejected
+```
+
+Most applications start at `Evaluated` (report done, pending decision) and either progress or close:
+
+<Steps>
+  <Step title="Evaluated">
+    The evaluation report (`reports/{num}-{company}-{date}.md`) has been generated. The candidate reviews it and decides whether to apply.
+  </Step>
+  <Step title="Applied">
+    The application is submitted. Update the tracker entry's status column from `Evaluated` to `Applied`.
+  </Step>
+  <Step title="Responded">
+    The company acknowledges or replies without yet scheduling an interview. Update to `Responded`.
+  </Step>
+  <Step title="Interview">
+    An interview (any stage — phone screen, technical, panel) is scheduled or underway. Update to `Interview`.
+  </Step>
+  <Step title="Offer or Rejected">
+    The process concludes with either an `Offer` or a `Rejected` status. `Discarded` is used if the candidate or company ends things mid-process for any other reason.
+  </Step>
+</Steps>
+
+---
+
+## `normalize-statuses.mjs`
+
+This script scans `data/applications.md` and rewrites every non-canonical status to its canonical equivalent. It also strips markdown bold and inline dates from the status field.
+
+```bash
+node normalize-statuses.mjs
+npm run normalize
+
+# Preview changes without writing
+node normalize-statuses.mjs --dry-run
+```
+
+Run it after manually editing the tracker, importing data from another tool, or whenever `npm run verify` reports non-canonical statuses.
+
+**Alias mappings:**
+
+| Alias(es) | Normalized to |
+|-----------|--------------|
+| `evaluada`, `condicional`, `hold`, `monitor`, `evaluar`, `verificar` | `Evaluated` |
+| `aplicado`, `aplicada`, `enviada`, `applied`, `sent` | `Applied` |
+| `respondido` | `Responded` |
+| `entrevista` | `Interview` |
+| `oferta` | `Offer` |
+| `rechazado`, `rechazada` | `Rejected` |
+| `descartado`, `descartada`, `cerrada`, `cancelada`, `duplicado`, `repost`, `—`, `-`, `` | `Discarded` |
+| `no aplicar`, `no_aplicar`, `skip`, `geo blocker` | `SKIP` |
+
+When a `DUPLICADO` or `repost` status is normalized, the original value is moved to the notes column so the context is preserved.

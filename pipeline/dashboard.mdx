@@ -1,0 +1,218 @@
+---
+title: "Dashboard TUI"
+description: "A standalone Go terminal UI for browsing, filtering, sorting, and updating your career-ops pipeline without leaving the terminal."
+---
+
+## Overview
+
+The `dashboard/` directory contains a standalone Go terminal UI application that reads `data/applications.md` and renders your entire pipeline in the terminal. It supports filter tabs, sort modes, grouped and flat views, lazy-loaded report previews, and inline status changes — all without modifying any files except when you explicitly change a status.
+
+**Tech stack:** Go + [Bubble Tea](https://github.com/charmbracelet/bubbletea) + [Lipgloss](https://github.com/charmbracelet/lipgloss), styled with the Catppuccin Mocha color theme.
+
+---
+
+## Prerequisites
+
+- Go 1.24+ (the module requires `go 1.24.2`)
+
+Verify your installation:
+
+```bash
+go version
+```
+
+---
+
+## Build and run
+
+<Steps>
+  <Step title="Navigate to the dashboard directory">
+    ```bash
+    cd dashboard
+    ```
+  </Step>
+  <Step title="Build the binary">
+    ```bash
+    go build -o career-dashboard .
+    ```
+  </Step>
+  <Step title="Run from the career-ops root">
+    ```bash
+    ./career-dashboard
+    ```
+  </Step>
+</Steps>
+
+The binary looks for `applications.md` in the current directory, then falls back to `./data/applications.md`. Run it from your career-ops root and it will find the file automatically.
+
+### Optional: specify a different path
+
+If you run the dashboard from a different working directory, pass the path to your career-ops root with `--path`:
+
+```bash
+./career-dashboard --path /path/to/career-ops
+```
+
+---
+
+## Interface
+
+### Filter tabs
+
+Six tabs filter the visible entries. Navigate between them with `←` / `→` or `f`:
+
+| Tab | Filter |
+|-----|--------|
+| **ALL** | Every entry |
+| **EVALUATED** | Status = `Evaluated` |
+| **APPLIED** | Status = `Applied` |
+| **INTERVIEW** | Status = `Interview` |
+| **TOP ≥4** | Score ≥ 4.0, excluding `SKIP` |
+| **SKIP** | Status = `SKIP` |
+
+Each tab shows a count in parentheses, updated live as the data loads.
+
+### Sort modes
+
+Press `s` to cycle through four sort modes:
+
+| Mode | Sort key |
+|------|----------|
+| **Score** | Descending score (default) |
+| **Date** | Descending date |
+| **Company** | Ascending company name (alphabetical) |
+| **Status** | Pipeline stage priority (Interview → Offer → Responded → Applied → Evaluated → Skip → Rejected → Discarded) |
+
+In grouped view, the selected sort applies within each status group.
+
+### Grouped and flat view
+
+Press `v` to toggle between two layouts:
+
+- **Grouped** (default): entries are clustered under status group headers, sorted by pipeline stage. Within each group, the active sort mode applies.
+- **Flat**: a single list with no group separators, sorted entirely by the active sort mode.
+
+### Metrics bar
+
+A summary line below the tabs shows entry counts by status across the whole pipeline, color-coded by stage:
+
+```
+Interview:3  Responded:1  Applied:12  Evaluated:47  Skip:28  Rejected:18  Discarded:34
+```
+
+---
+
+## Entry list
+
+Each row displays:
+
+```
+{score}  {company}          {role}                       {status}    {comp}
+ 4.5     Anthropic          Head of Applied AI           Applied     $220–260k
+```
+
+Score color coding:
+- **Green / bold** — 4.2 and above
+- **Yellow** — 3.8 to 4.1
+- **Default text** — 3.0 to 3.7
+- **Red** — below 3.0
+
+Compensation data (`comp`) is extracted from the report file and shown when available.
+
+---
+
+## Report preview
+
+When you navigate to an entry, a preview pane appears below the list with key fields extracted from the evaluation report:
+
+```
+──────────────────────────────────────────────────
+Arquetipo:  LLMOps / Agentic
+TL;DR:      Strong infra match, some PM scope unclear
+Comp:       $220–260k
+Remote:     Hybrid NYC
+```
+
+Previews are **lazy-loaded**: the summary is extracted from the report file on first selection and cached in memory. Subsequent selections of the same entry use the cache instantly. If the report hasn't loaded yet, the entry's notes column is shown as a fallback.
+
+---
+
+## Keyboard reference
+
+| Key | Action |
+|-----|--------|
+| `↑` / `↓` | Navigate entries |
+| `←` / `→` or `f` | Switch filter tabs |
+| `s` | Cycle sort mode |
+| `v` | Toggle grouped / flat view |
+| `Enter` | Open full report in viewer |
+| `o` | Open the job URL in browser |
+| `c` | Open inline status picker |
+| `PgDn` / `Ctrl+D` | Scroll down half page |
+| `PgUp` / `Ctrl+U` | Scroll up half page |
+| `q` / `Esc` | Quit (or close current view) |
+
+---
+
+## Inline status picker
+
+Press `c` on any entry to open a status picker overlay:
+
+```
+Change status:
+  Evaluated
+> Applied
+  Responded
+  Interview
+  Offer
+  Rejected
+  Discarded
+  SKIP
+```
+
+Navigate with `↑` / `↓`, confirm with `Enter`, cancel with `Esc`. Confirming writes the new status directly to `applications.md` and reloads the full pipeline so counts and groupings update immediately.
+
+<Note>
+The status picker writes a canonical status value. It uses the same set of valid statuses defined in `templates/states.yml`.
+</Note>
+
+---
+
+## Report viewer
+
+Press `Enter` on any entry that has a linked report to open it in the built-in viewer. The viewer renders the full markdown report in the terminal.
+
+Press `Esc` to return to the pipeline list. The report cache is preserved — navigating back to the same entry shows the cached preview instantly.
+
+---
+
+## URL integration
+
+The dashboard resolves job URLs using a 5-tier fallback strategy when loading reports:
+
+1. `**URL:**` field in the report header (most reliable — present in all recent reports)
+2. `**Batch ID:**` in the report → lookup in `batch/batch-input.tsv`
+3. Report number → `batch/batch-state.tsv` completed mapping
+4. Company+role match in `data/scan-history.tsv`
+5. Company name match in `batch/batch-input.tsv`
+
+Once a URL is resolved, press `o` to open it in your default browser (`open` on macOS, `xdg-open` on Linux).
+
+---
+
+## Project structure
+
+```
+dashboard/
+├── main.go                    # Entry point, flag parsing, app model
+├── go.mod                     # Module: Go 1.24, Bubble Tea, Lipgloss
+├── internal/
+│   ├── data/
+│   │   └── career.go          # ParseApplications, ComputeMetrics, LoadReportSummary
+│   ├── model/                 # CareerApplication, PipelineMetrics types
+│   ├── theme/                 # Catppuccin Mocha color definitions
+│   └── ui/
+│       └── screens/
+│           ├── pipeline.go    # Main pipeline list screen
+│           └── viewer.go      # Full report viewer screen
+```

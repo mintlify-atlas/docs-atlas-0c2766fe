@@ -1,0 +1,247 @@
+---
+title: "Profile configuration"
+description: "config/profile.yml is the single source of truth for your candidate identity. All modes — evaluation, PDF generation, portal scanning — read from here."
+---
+
+`config/profile.yml` centralizes everything personal: your name, contact details, target roles, narrative, compensation expectations, and location. When career-ops evaluates an offer or generates a CV, it reads this file first.
+
+## Setup
+
+<Steps>
+  <Step title="Copy the example file">
+    ```bash
+    cp config/profile.example.yml config/profile.yml
+    ```
+  </Step>
+  <Step title="Fill in your details">
+    Open `config/profile.yml` and replace every placeholder with your real data.
+  </Step>
+  <Step title="Keep it current">
+    Any time your situation changes — new comp target, new proof point, new location — update this file. You can also tell Claude: **"Update my profile with this CV"** and it will extract and fill in the relevant fields.
+  </Step>
+</Steps>
+
+---
+
+## Full example
+
+```yaml
+# Career-Ops Profile Configuration
+# Copy this file to config/profile.yml and fill in your details.
+# This is the single source of truth for your personal data across all modes.
+
+candidate:
+  full_name: "Jane Smith"
+  email: "jane@example.com"
+  phone: "+1-555-0123"
+  location: "San Francisco, CA"
+  linkedin: "linkedin.com/in/janesmith"
+  portfolio_url: "https://janesmith.dev"
+  github: "github.com/janesmith"
+  twitter: "https://x.com/janesmith"
+
+target_roles:
+  # Your North Star roles — what you're optimizing for
+  primary:
+    - "Senior AI Engineer"
+    - "Staff ML Engineer"
+  # Archetypes help the evaluation system score fit
+  archetypes:
+    - name: "AI/ML Engineer"
+      level: "Senior/Staff"
+      fit: "primary"        # primary = dream role, secondary = good fit, adjacent = stretch
+    - name: "AI Product Manager"
+      level: "Senior"
+      fit: "secondary"
+    - name: "Solutions Architect"
+      level: "Mid-Senior"
+      fit: "adjacent"
+
+narrative:
+  # Your professional headline (1 line)
+  headline: "ML Engineer turned AI product builder"
+  # Your exit story — what makes you unique
+  exit_story: "Built and sold my SaaS after 5 years. Now focused on applied AI at scale."
+  # Your top 3-5 superpowers
+  superpowers:
+    - "End-to-end ML pipelines"
+    - "Fast prototyping (idea to prod in 2 weeks)"
+    - "Cross-functional communication"
+  # Proof points — projects, articles, case studies with measurable impact
+  proof_points:
+    - name: "Project Alpha"
+      url: "https://janesmith.dev/project-alpha"
+      hero_metric: "Reduced inference latency 40%"
+    - name: "Open Source Tool"
+      url: "https://github.com/janesmith/tool"
+      hero_metric: "2K+ GitHub stars"
+
+compensation:
+  target_range: "$150K-200K"     # Your target total comp
+  currency: "USD"
+  minimum: "$120K"               # Walk-away number
+  location_flexibility: "Remote preferred, 1 week/month on-site possible"
+
+location:
+  country: "United States"
+  city: "San Francisco"
+  timezone: "PST"
+  visa_status: "No sponsorship needed"
+```
+
+---
+
+## Field reference
+
+### `candidate`
+
+<ParamField path="candidate.full_name" type="string" required>
+  Your full name. Used in CV headers, PDF output, and outreach messages.
+</ParamField>
+
+<ParamField path="candidate.email" type="string" required>
+  Primary email address. Appears in the CV contact row.
+</ParamField>
+
+<ParamField path="candidate.phone" type="string">
+  Phone number in international format. Career-ops never includes this in generated outreach messages — only in CV PDFs.
+</ParamField>
+
+<ParamField path="candidate.location" type="string" required>
+  City and region (e.g. `"San Francisco, CA"`). Used in CV contact row and location scoring.
+</ParamField>
+
+<ParamField path="candidate.linkedin" type="string">
+  LinkedIn profile path (e.g. `"linkedin.com/in/yourname"`). Displayed as a link in CV PDFs.
+</ParamField>
+
+<ParamField path="candidate.portfolio_url" type="string">
+  Full URL to your portfolio or personal site. If you have a live demo or case studies here, career-ops will surface this URL prominently in PDF summaries for relevant roles.
+</ParamField>
+
+<ParamField path="candidate.github" type="string">
+  GitHub profile path (e.g. `"github.com/yourname"`).
+</ParamField>
+
+<ParamField path="candidate.twitter" type="string">
+  X/Twitter profile URL (e.g. `"https://x.com/yourname"`).
+</ParamField>
+
+---
+
+### `target_roles`
+
+<ParamField path="target_roles.primary" type="string[]" required>
+  List of exact role titles you are optimizing for (e.g. `"Senior AI Engineer"`, `"Staff ML Engineer"`). These titles are used when framing compensation research and application answers.
+</ParamField>
+
+<ParamField path="target_roles.archetypes[].name" type="string" required>
+  Archetype label (e.g. `"AI/ML Engineer"`, `"AI Product Manager"`). Should match or approximate the archetypes defined in `modes/_shared.md`. See [Archetypes and scoring](/customization/archetypes) for the full list.
+</ParamField>
+
+<ParamField path="target_roles.archetypes[].level" type="string" required>
+  The seniority band you are targeting for this archetype (e.g. `"Senior/Staff"`, `"Mid-Senior"`).
+</ParamField>
+
+<ParamField path="target_roles.archetypes[].fit" type="string" required>
+  How well this archetype matches your aspirations. Accepted values:
+
+  | Value | Meaning |
+  |-------|---------|
+  | `primary` | Dream role — ideal match for skills and goals |
+  | `secondary` | Good fit — you'd be happy here |
+  | `adjacent` | Stretch — related, but not the core target |
+</ParamField>
+
+---
+
+### `narrative`
+
+<ParamField path="narrative.headline" type="string" required>
+  A single-line professional headline (e.g. `"ML Engineer turned AI product builder"`). Used in CV summaries and LinkedIn messages.
+</ParamField>
+
+<ParamField path="narrative.exit_story" type="string" required>
+  Your unique differentiator — the 1-2 sentence story of where you've been and where you're going (e.g. `"Built and sold my SaaS after 5 years. Now focused on applied AI at scale."`).
+
+  This is the thread that runs through every PDF summary, STAR story, and draft application answer. Make it specific and honest.
+</ParamField>
+
+<ParamField path="narrative.superpowers" type="string[]" required>
+  Your top 3–5 professional strengths as short phrases (e.g. `"Fast prototyping (idea to prod in 2 weeks)"`). These inform the Core Competencies grid in PDF generation.
+</ParamField>
+
+<ParamField path="narrative.proof_points[].name" type="string" required>
+  Short name for a project, article, or case study (e.g. `"Project Alpha"`).
+</ParamField>
+
+<ParamField path="narrative.proof_points[].url" type="string" required>
+  Public URL for the proof point. Career-ops will link to this from CV summaries for high-fit applications.
+</ParamField>
+
+<ParamField path="narrative.proof_points[].hero_metric" type="string" required>
+  The single strongest measurable result for this proof point (e.g. `"Reduced inference latency 40%"`). Career-ops reads the full metrics from `cv.md` and `article-digest.md` at evaluation time — this field is used for quick reference.
+</ParamField>
+
+---
+
+### `compensation`
+
+<ParamField path="compensation.target_range" type="string" required>
+  Your target total compensation range (e.g. `"$150K-200K"`). Used in negotiation scripts and evaluation scoring.
+</ParamField>
+
+<ParamField path="compensation.currency" type="string" required>
+  Currency code (e.g. `"USD"`, `"EUR"`, `"GBP"`).
+</ParamField>
+
+<ParamField path="compensation.minimum" type="string" required>
+  Your walk-away number (e.g. `"$120K"`). If an offer scores below this in the compensation dimension, career-ops will flag it explicitly.
+</ParamField>
+
+<ParamField path="compensation.location_flexibility" type="string">
+  Free-text description of your on-site availability (e.g. `"Remote preferred, 1 week/month on-site possible"`). Used when filling application forms and in remote scoring.
+</ParamField>
+
+---
+
+### `location`
+
+<ParamField path="location.country" type="string" required>
+  Your country of residence (e.g. `"United States"`). Used to detect paper format (letter vs. A4) and for location scoring in evaluations.
+</ParamField>
+
+<ParamField path="location.city" type="string" required>
+  Your city (e.g. `"San Francisco"`).
+</ParamField>
+
+<ParamField path="location.timezone" type="string" required>
+  Your timezone abbreviation (e.g. `"PST"`, `"CET"`). Used when specifying overlap availability in application forms.
+</ParamField>
+
+<ParamField path="location.visa_status" type="string" required>
+  Your work authorization status (e.g. `"No sponsorship needed"`, `"EU citizen"`). Surfaces in evaluation scoring when visa sponsorship is a requirement.
+</ParamField>
+
+---
+
+## How Claude uses this file
+
+<CardGroup cols={2}>
+  <Card title="CV generation" icon="file-text">
+    Reads `candidate`, `narrative`, and `compensation` to populate the PDF header, Professional Summary, and contact row.
+  </Card>
+  <Card title="Offer evaluation" icon="chart-bar">
+    Reads `target_roles` and `compensation` to score archetype fit, seniority alignment, and comp match across 10 dimensions.
+  </Card>
+  <Card title="Negotiation scripts" icon="message-square">
+    Reads `compensation.target_range` and `compensation.minimum` to generate salary expectation and pushback responses.
+  </Card>
+  <Card title="Application forms" icon="check-square">
+    Reads `location` and `compensation.location_flexibility` to fill on-site availability and location fields accurately.
+  </Card>
+</CardGroup>
+
+<Tip>
+  You can ask Claude to update this file at any time: **"Update my profile with this CV"** or **"Set my salary target to €120K-150K"**. Claude will edit `config/profile.yml` directly.
+</Tip>

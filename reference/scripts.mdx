@@ -1,0 +1,302 @@
+---
+title: "Scripts reference"
+description: "All scripts available in Career-Ops: npm shortcuts, direct Node.js commands, and the batch runner — with usage, arguments, and file locations."
+---
+
+## Overview
+
+Career-Ops ships six Node.js scripts (`.mjs`) for pipeline maintenance. All scripts support a `--dry-run` flag that prints what would change without writing anything.
+
+| npm shortcut | Equivalent command | Purpose |
+|--------------|--------------------|---------|
+| `npm run merge` | `node merge-tracker.mjs` | Merge batch TSV additions into `applications.md` |
+| `npm run verify` | `node verify-pipeline.mjs` | Health check: statuses, duplicates, links, scores |
+| `npm run dedup` | `node dedup-tracker.mjs` | Remove duplicate entries by company + role |
+| `npm run normalize` | `node normalize-statuses.mjs` | Map non-canonical status aliases to canonical values |
+| `npm run pdf` | `node generate-pdf.mjs` | Generate a PDF from an HTML CV file |
+| `npm run sync-check` | `node cv-sync-check.mjs` | Validate setup consistency (cv.md, profile, metrics) |
+
+---
+
+## `merge-tracker.mjs`
+
+Merges all pending TSV files in `batch/tracker-additions/` into `data/applications.md`, then moves processed files to `batch/tracker-additions/merged/`.
+
+**When to run:** After every evaluation session (single or batch). The batch runner calls this automatically at the end of a run.
+
+```bash
+node merge-tracker.mjs
+npm run merge
+
+# Preview changes without writing
+node merge-tracker.mjs --dry-run
+
+# Merge and immediately run verify
+node merge-tracker.mjs --verify
+```
+
+**File locations:**
+
+| Direction | Path |
+|-----------|------|
+| Reads | `batch/tracker-additions/*.tsv` |
+| Writes | `data/applications.md` |
+| Archives | `batch/tracker-additions/merged/` |
+| Reads (for validation) | `templates/states.yml` |
+
+**Deduplication logic:** The script checks three things before inserting a new entry:
+1. Report number match (exact)
+2. Entry number match (exact)
+3. Company + role fuzzy match (≥2 overlapping words of length >3)
+
+If a duplicate is found with a higher score, the existing entry is updated in place. If the existing entry has an equal or higher score, the incoming TSV is skipped.
+
+**Supported TSV formats:**
+- 9-column tab-separated: `num\tdate\tcompany\trole\tstatus\tscore\tpdf\treport\tnotes`
+- 8-column tab-separated (no notes column)
+- Pipe-delimited markdown table row: `| col | col | ... |`
+
+<Note>
+  The script auto-detects whether columns 4 and 5 are `status, score` or `score, status` and normalises them. The applications.md table always stores score before status; the TSV format stores status before score.
+</Note>
+
+---
+
+## `verify-pipeline.mjs`
+
+Runs a full health check across `data/applications.md` and the surrounding pipeline. Exits with code `1` if any errors are found.
+
+**When to run:** After merging, before committing, or any time you want to confirm pipeline integrity.
+
+```bash
+node verify-pipeline.mjs
+npm run verify
+```
+
+**Checks performed:**
+
+| Check | What it validates |
+|-------|-------------------|
+| Canonical statuses | Every status matches `templates/states.yml` (aliases allowed) |
+| No markdown bold in status | Status field must not contain `**` |
+| No dates in status | Dates belong in the date column, not the status field |
+| No duplicates | No two entries share the same company + role |
+| Report links | Every `[N](reports/...)` link points to an existing file |
+| Score format | Must match `X.X/5`, `N/A`, or `DUP` |
+| Row format | All rows have at least 9 pipe-delimited columns |
+| Pending TSVs | Warns if unmerged TSVs remain in `tracker-additions/` |
+| Bold in scores | Score field must not contain `**` |
+
+**File locations:**
+
+| Direction | Path |
+|-----------|------|
+| Reads | `data/applications.md` |
+| Reads | `batch/tracker-additions/` |
+| Reads | `reports/` |
+| Reads | `templates/states.yml` |
+
+---
+
+## `dedup-tracker.mjs`
+
+Removes duplicate entries from `data/applications.md`. Groups by normalized company name, then within each company applies fuzzy role matching (≥2 overlapping words). Keeps the entry with the highest score.
+
+**When to run:** If `npm run verify` reports possible duplicates.
+
+```bash
+node dedup-tracker.mjs
+npm run dedup
+
+# Preview removals without writing
+node dedup-tracker.mjs --dry-run
+```
+
+**Deduplication behaviour:**
+- The entry with the highest score is kept.
+- If a removed entry had a more advanced pipeline status (e.g., `Applied` vs `Evaluated`), the kept entry's status is promoted to match.
+- Notes are not merged — only the keeper's notes are retained.
+- A backup is written to `applications.md.bak` before any changes.
+
+**File locations:**
+
+| Direction | Path |
+|-----------|------|
+| Reads/writes | `data/applications.md` |
+| Writes backup | `data/applications.md.bak` |
+
+---
+
+## `normalize-statuses.mjs`
+
+Scans `data/applications.md` and maps every non-canonical status value to its canonical equivalent as defined in `templates/states.yml`. Also strips markdown bold (`**`) and inline dates from the status field.
+
+**When to run:** After importing data from an external source, or after `npm run verify` reports non-canonical statuses.
+
+```bash
+node normalize-statuses.mjs
+npm run normalize
+
+# Preview normalizations without writing
+node normalize-statuses.mjs --dry-run
+```
+
+**Alias mappings applied:**
+
+| Input (aliases) | Canonical output |
+|-----------------|-----------------|
+| `enviada`, `aplicada`, `applied`, `sent` | `Applied` |
+| `cerrada`, `descartada`, `cancelada` | `Discarded` |
+| `duplicado`, `dup`, `repost` | `Discarded` (value moved to notes) |
+| `rechazada` | `Rejected` |
+| `condicional`, `hold`, `monitor`, `evaluar`, `verificar` | `Evaluated` |
+| `no aplicar`, `no_aplicar`, `skip` | `SKIP` |
+| `geo blocker` | `SKIP` |
+| `—`, `-`, `` (empty) | `Discarded` |
+
+<Note>
+  When a `DUPLICADO` or `repost` status is normalized, the original value is moved to the notes column so the information is not lost.
+</Note>
+
+**File locations:**
+
+| Direction | Path |
+|-----------|------|
+| Reads/writes | `data/applications.md` |
+| Writes backup | `data/applications.md.bak` |
+
+---
+
+## `generate-pdf.mjs`
+
+Renders an HTML CV file to PDF using Playwright (Chromium headless). Resolves local font paths from the `fonts/` directory automatically.
+
+**When to run:** After the agent generates a personalized CV HTML file, or manually to re-render an existing HTML file.
+
+```bash
+# Basic usage
+node generate-pdf.mjs <input-html> <output-pdf>
+
+# With explicit format
+node generate-pdf.mjs <input-html> <output-pdf> --format=letter
+node generate-pdf.mjs <input-html> <output-pdf> --format=a4
+```
+
+**Arguments:**
+
+| Argument | Description |
+|----------|-------------|
+| `<input-html>` | Path to the HTML file to render. Typically `/tmp/cv-candidate-{company}.html` as generated by the agent. |
+| `<output-pdf>` | Destination PDF path. Typically `output/cv-candidate-{company-slug}-{YYYY-MM-DD}.pdf`. |
+| `--format=letter` | US Letter format (8.5 × 11 in). Use for US and Canada applications. |
+| `--format=a4` | A4 format (210 × 297 mm). Use for all other regions. Default if omitted. |
+
+**Examples:**
+
+```bash
+# Generate a US Letter CV for an Acme application
+node generate-pdf.mjs \
+  /tmp/cv-candidate-acme.html \
+  output/cv-candidate-acme-2025-01-15.pdf \
+  --format=letter
+
+# Generate an A4 CV (default format)
+node generate-pdf.mjs \
+  /tmp/cv-candidate-acme.html \
+  output/cv-candidate-acme-2025-01-15.pdf
+```
+
+**File locations:**
+
+| Direction | Path |
+|-----------|------|
+| Reads | `<input-html>` (any path) |
+| Reads | `fonts/` (Space Grotesk + DM Sans, resolved automatically) |
+| Reads | `templates/cv-template.html` (template used by agent before calling this script) |
+| Writes | `<output-pdf>` (typically `output/`) |
+
+<Warning>
+  Never run two `generate-pdf.mjs` processes in parallel. Playwright uses a shared Chromium browser instance and concurrent launches will conflict.
+</Warning>
+
+---
+
+## `cv-sync-check.mjs`
+
+Validates that the career-ops setup is consistent and ready to use. Does not modify any files.
+
+**When to run:** At the start of a session, or any time you want to confirm the setup is healthy.
+
+```bash
+node cv-sync-check.mjs
+npm run sync-check
+```
+
+**Checks performed:**
+
+| Check | What it validates |
+|-------|-------------------|
+| `cv.md` exists | Required for all evaluations |
+| `cv.md` content | Warns if the file is shorter than 100 characters |
+| `config/profile.yml` exists | Required for personalization |
+| Profile fields | Warns if `full_name`, `email`, or `location` are missing or still show example data |
+| Hardcoded metrics | Scans `modes/_shared.md` and `batch/batch-prompt.md` for patterns like `170+ hours` or `90%` that should come from `cv.md` instead |
+| `article-digest.md` freshness | Warns if the file has not been modified in over 30 days |
+
+**File locations:**
+
+| Direction | Path |
+|-----------|------|
+| Reads | `cv.md` |
+| Reads | `config/profile.yml` |
+| Reads | `modes/_shared.md` |
+| Reads | `batch/batch-prompt.md` |
+| Reads | `article-digest.md` |
+
+---
+
+## `batch/batch-runner.sh`
+
+The batch orchestrator. Reads `batch/batch-input.tsv`, spawns `claude -p` worker processes (up to `--parallel N` at a time), tracks state in `batch/batch-state.tsv`, and automatically calls `merge-tracker.mjs` and `verify-pipeline.mjs` when done.
+
+**When to run:** To process multiple job offers in parallel without manual intervention.
+
+```bash
+# Run from the project root
+bash batch/batch-runner.sh
+
+# Preview what would be processed
+bash batch/batch-runner.sh --dry-run
+
+# Retry only offers that previously failed
+bash batch/batch-runner.sh --retry-failed
+
+# Run 2 workers in parallel, starting from offer ID 10
+bash batch/batch-runner.sh --parallel 2 --start-from 10
+```
+
+**Options:**
+
+| Option | Default | Description |
+|--------|---------|-------------|
+| `--parallel N` | `1` | Number of concurrent workers |
+| `--dry-run` | — | List pending offers without processing |
+| `--retry-failed` | — | Only re-run offers marked as `failed` in state |
+| `--start-from N` | `0` | Skip offers with ID below N |
+| `--max-retries N` | `2` | Maximum attempts per offer before giving up |
+
+**File locations:**
+
+| Direction | Path |
+|-----------|------|
+| Reads | `batch/batch-input.tsv` (columns: `id`, `url`, `source`, `notes`) |
+| Reads | `batch/batch-prompt.md` (worker prompt template) |
+| Reads/writes | `batch/batch-state.tsv` (processing state) |
+| Writes | `batch/logs/{report_num}-{id}.log` (per-offer logs) |
+| Writes | `batch/tracker-additions/` (TSV lines, merged after run) |
+| Writes | `reports/` (evaluation reports) |
+| Writes | `data/applications.md` (via `merge-tracker.mjs`) |
+
+<Tip>
+  Use `--dry-run` first to confirm which offers are pending before committing to a full run. A lock file (`batch/batch-runner.pid`) prevents two instances from running simultaneously.
+</Tip>

@@ -1,0 +1,91 @@
+{
+  "projectType": "cli-tool",
+  "projectName": "Career-Ops",
+  "projectDescription": "An AI-powered job search pipeline built on Claude Code that evaluates offers, generates tailored ATS-optimized CVs, scans job portals, and tracks your entire pipeline.",
+  "theme": "almond",
+  "primaryColor": "#e18f4f",
+  "lightColor": "#dbbcb0",
+  "darkColor": "#373950",
+  "navigation": {
+    "tabs": [
+      {
+        "tab": "Documentation",
+        "groups": [
+          {
+            "group": "Get Started",
+            "pages": [
+              "introduction",
+              "quickstart",
+              "configuration"
+            ]
+          },
+          {
+            "group": "Core Modes",
+            "pages": [
+              "modes/overview",
+              "modes/evaluate",
+              "modes/pdf-generation",
+              "modes/portal-scanner",
+              "modes/batch-processing"
+            ]
+          },
+          {
+            "group": "Pipeline & Tracking",
+            "pages": [
+              "pipeline/tracker",
+              "pipeline/integrity",
+              "pipeline/dashboard"
+            ]
+          },
+          {
+            "group": "Customization",
+            "pages": [
+              "customization/profile",
+              "customization/archetypes",
+              "customization/portals",
+              "customization/cv-template"
+            ]
+          },
+          {
+            "group": "Reference",
+            "pages": [
+              "reference/architecture",
+              "reference/scripts",
+              "reference/statuses"
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "keyFeatures": [
+    "A-F offer evaluation with 10 weighted scoring dimensions across 6 blocks",
+    "ATS-optimized PDF CV generation with keyword injection per job description",
+    "Portal scanner supporting 45+ pre-configured companies via Playwright, Greenhouse API, and WebSearch",
+    "Batch processing with parallel claude -p sub-agent workers",
+    "Go terminal dashboard (TUI) to browse, filter, and sort the pipeline",
+    "Pipeline integrity tools: merge, dedup, normalize, verify",
+    "14 skill modes including interview prep, LinkedIn outreach, company research, and form filling",
+    "Interview story bank accumulating STAR+Reflection stories across evaluations"
+  ],
+  "publicApiSurface": [
+    "/career-ops — show all available commands",
+    "/career-ops {JD text or URL} — full auto-pipeline (evaluate + PDF + tracker)",
+    "/career-ops scan — scan job portals for new offers",
+    "/career-ops pdf — generate ATS-optimized CV PDF",
+    "/career-ops batch — batch evaluate multiple offers in parallel",
+    "/career-ops tracker — view application status",
+    "/career-ops apply — fill application forms with AI",
+    "/career-ops pipeline — process pending URLs",
+    "/career-ops contacto — LinkedIn outreach message",
+    "/career-ops deep — deep company research",
+    "/career-ops training — evaluate a course or certification",
+    "/career-ops project — evaluate a portfolio project",
+    "node merge-tracker.mjs — merge batch TSV additions into applications.md",
+    "node verify-pipeline.mjs — health check for pipeline integrity",
+    "node dedup-tracker.mjs — remove duplicate tracker entries",
+    "node normalize-statuses.mjs — normalize status aliases to canonical values",
+    "node cv-sync-check.mjs — validate setup consistency",
+    "node generate-pdf.mjs <html> <output> --format={letter|a4} — generate PDF from HTML"
+  ]
+}

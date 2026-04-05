@@ -1,97 +1,78 @@
 ---
-title: "Introduction"
-description: "Welcome to the new home for your documentation"
+title: "Career-Ops"
+description: "AI-powered job search pipeline built on Claude Code. Evaluate offers, generate tailored CVs, scan portals, and track everything — powered by AI agents."
 ---
 
-## Setting up
+Career-Ops turns Claude Code into a full job search command center. Instead of tracking applications in spreadsheets, you get an AI-powered pipeline that evaluates offers with structured A-F scoring, generates ATS-optimized CVs tailored per job, scans 45+ company portals automatically, and processes everything in batch with parallel AI agents.
 
-Get your documentation site up and running in minutes.
+<Info>
+  Career-Ops was built and used to evaluate 740+ job offers, generate 100+ tailored CVs, and land a Head of Applied AI role. It's designed for quality over quantity — apply only where there's a real match.
+</Info>
 
-<Card
-  title="Start here"
-  icon="rocket"
-  href="/quickstart"
-  horizontal
->
-  Follow our three step quickstart guide.
-</Card>
+## Get started
 
-## Make it yours
-
-Design a docs site that looks great and empowers your users.
-
-<Columns cols={2}>
-  <Card
-    title="Edit locally"
-    icon="pen-to-square"
-    href="/development"
-  >
-    Edit your docs locally and preview them in real time.
+<CardGroup cols={2}>
+  <Card title="Introduction" icon="book-open" href="/introduction">
+    Understand what Career-Ops is and how it works
   </Card>
-  <Card
-    title="Customize your site"
-    icon="palette"
-    href="/essentials/settings"
-  >
-    Customize the design and colors of your site to match your brand.
+  <Card title="Quick start" icon="rocket" href="/quickstart">
+    Set up and run your first evaluation in 5 steps
   </Card>
-    <Card
-    title="Set up navigation"
-    icon="map"
-    href="/essentials/navigation"
-  >
-    Organize your docs to help users find what they need and succeed with your product.
+  <Card title="Configuration" icon="gear" href="/configuration">
+    Configure your profile, CV, and portal settings
   </Card>
-  <Card
-    title="API documentation"
-    icon="terminal"
-    href="/api-reference/introduction"
-  >
-    Auto-generate API documentation from OpenAPI specifications.
+  <Card title="All modes" icon="grid-2" href="/modes/overview">
+    Explore all 14 available skill modes
   </Card>
-</Columns>
+</CardGroup>
 
-## Create beautiful pages
+## Core features
 
-Everything you need to create world-class documentation.
+<CardGroup cols={2}>
+  <Card title="Offer evaluation" icon="star" href="/modes/evaluate">
+    A-F scoring across 6 blocks: role summary, CV match, level strategy, comp research, personalization, and interview prep
+  </Card>
+  <Card title="PDF generation" icon="file-pdf" href="/modes/pdf-generation">
+    ATS-optimized CVs with keyword injection, tailored per job description
+  </Card>
+  <Card title="Portal scanner" icon="magnifying-glass" href="/modes/portal-scanner">
+    Scan 45+ pre-configured companies via Playwright, Greenhouse API, and WebSearch
+  </Card>
+  <Card title="Batch processing" icon="bolt" href="/modes/batch-processing">
+    Evaluate 10+ offers in parallel using claude -p sub-agent workers
+  </Card>
+</CardGroup>
 
-<Columns cols={2}>
-  <Card
-    title="Write with MDX"
-    icon="pen-fancy"
-    href="/essentials/markdown"
-  >
-    Use MDX to style your docs pages.
-  </Card>
-  <Card
-    title="Code samples"
-    icon="code"
-    href="/essentials/code"
-  >
-    Add sample code to demonstrate how to use your product.
-  </Card>
-  <Card
-    title="Images"
-    icon="image"
-    href="/essentials/images"
-  >
-    Display images and other media.
-  </Card>
-  <Card
-    title="Reusable snippets"
-    icon="recycle"
-    href="/essentials/reusable-snippets"
-  >
-    Write once and reuse across your docs.
-  </Card>
-</Columns>
+## Pipeline tools
 
-## Need inspiration?
+<CardGroup cols={2}>
+  <Card title="Application tracker" icon="table" href="/pipeline/tracker">
+    Track every evaluated offer with score, status, PDF, and report links
+  </Card>
+  <Card title="Pipeline integrity" icon="shield-check" href="/pipeline/integrity">
+    Merge, dedup, normalize, and verify your pipeline data
+  </Card>
+  <Card title="Dashboard TUI" icon="terminal" href="/pipeline/dashboard">
+    Browse, filter, and sort your pipeline in a Go terminal UI
+  </Card>
+  <Card title="Customization" icon="palette" href="/customization/profile">
+    Adapt archetypes, scoring, portals, and CV template to your career
+  </Card>
+</CardGroup>
 
-<Card
-  title="See complete examples"
-  icon="stars"
-  href="https://mintlify.com/customers"
->
-  Browse our showcase of exceptional documentation sites.
-</Card>
+## How it works
+
+<Steps>
+  <Step title="Paste a job URL or description">
+    Career-Ops auto-detects the input and runs the full pipeline — no explicit command needed.
+  </Step>
+  <Step title="AI evaluates the offer">
+    Claude reads your CV and profile, detects the role archetype, and produces a 6-block A-F evaluation with scoring across 10 weighted dimensions.
+  </Step>
+  <Step title="Get your tailored CV">
+    A PDF is generated with keywords injected from the job description, framing adapted to the archetype, and ATS-optimized formatting.
+  </Step>
+  <Step title="Everything is tracked automatically">
+    The evaluation report, PDF path, and score are recorded in your application tracker. No manual entry required.
+  </Step>
+</Steps>

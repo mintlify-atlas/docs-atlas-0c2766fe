@@ -1,0 +1,336 @@
+---
+title: "Configuration"
+description: "Reference for the three required configuration files: cv.md, config/profile.yml, and portals.yml."
+---
+
+Career-Ops uses three configuration files as its source of truth. All modes read from these files at runtime — nothing is hardcoded.
+
+| File | Purpose | Required |
+|------|---------|----------|
+| `cv.md` | Your full CV in markdown | Yes |
+| `config/profile.yml` | Identity, target roles, narrative, compensation | Yes |
+| `portals.yml` | Portal scanner company and query configuration | Recommended |
+
+## cv.md
+
+`cv.md` in the project root is the canonical CV. Every evaluation, PDF, and proof point lookup reads from this file. Keep it up to date — if a metric changes in your real CV, update it here.
+
+### Structure
+
+```markdown
+# Your Name
+
+## Summary
+
+Two or three sentences describing your background and what you're targeting next.
+
+## Experience
+
+### Job Title — Company (Year–Year)
+
+- Achievement with measurable outcome
+- Another bullet with context and impact
+
+## Projects
+
+### Project Name
+
+- What you built, the technology, and what it achieved
+
+## Education
+
+### Degree — Institution (Year)
+
+## Skills
+
+Python, Go, LLMs, Playwright, TypeScript, ...
+```
+
+<Note>
+  Career-Ops will never modify `cv.md`. You own this file. Update it manually or ask Claude to help restructure it — but changes to your actual career history are always your decision.
+</Note>
+
+### article-digest.md (optional)
+
+Create `article-digest.md` in the project root to provide more detailed proof points from portfolio projects, articles, or case studies. When present, Career-Ops uses it in preference to `cv.md` for specific metrics — this file may have more recent numbers.
+
+Useful when you have public work (blog posts, open source projects, case studies) with metrics you want to reference in evaluations and PDFs.
+
+---
+
+## config/profile.yml
+
+Copy `config/profile.example.yml` to `config/profile.yml` to get started:
+
+```bash
+cp config/profile.example.yml config/profile.yml
+```
+
+This file is the single source of truth for your identity, target roles, narrative, and compensation across all modes.
+
+### candidate
+
+Your personal and contact details. These are used in PDF headers, LinkedIn outreach messages, and application form filling.
+
+<ParamField path="body.candidate.full_name" type="string" required>
+  Your full name as it should appear on your CV and in outreach messages.
+</ParamField>
+
+<ParamField path="body.candidate.email" type="string" required>
+  Your professional email address.
+</ParamField>
+
+<ParamField path="body.candidate.phone" type="string">
+  Your phone number. Career-Ops will never include this in generated outreach messages — only in application forms when explicitly requested.
+</ParamField>
+
+<ParamField path="body.candidate.location" type="string" required>
+  Your current city and country (e.g., `"San Francisco, CA"`).
+</ParamField>
+
+<ParamField path="body.candidate.linkedin" type="string">
+  Your LinkedIn profile URL (e.g., `"linkedin.com/in/yourname"`).
+</ParamField>
+
+<ParamField path="body.candidate.portfolio_url" type="string">
+  Your personal website or portfolio URL.
+</ParamField>
+
+<ParamField path="body.candidate.github" type="string">
+  Your GitHub profile URL.
+</ParamField>
+
+<ParamField path="body.candidate.twitter" type="string">
+  Your X/Twitter profile URL.
+</ParamField>
+
+### target_roles
+
+Defines what you're optimizing for. The `archetypes` list is used during evaluation to classify incoming job offers and adapt the framing of your CV match.
+
+<ParamField path="body.target_roles.primary" type="string[]" required>
+  A list of your North Star role titles — the positions you are most actively targeting.
+
+  ```yaml
+  primary:
+    - "Senior AI Engineer"
+    - "Staff ML Engineer"
+  ```
+</ParamField>
+
+<ParamField path="body.target_roles.archetypes" type="object[]" required>
+  Archetypes used for fit classification. Each archetype has a name, level, and fit tier.
+
+  ```yaml
+  archetypes:
+    - name: "AI/ML Engineer"
+      level: "Senior/Staff"
+      fit: "primary"
+    - name: "AI Product Manager"
+      level: "Senior"
+      fit: "secondary"
+    - name: "Solutions Architect"
+      level: "Mid-Senior"
+      fit: "adjacent"
+  ```
+
+  `fit` accepts three values:
+  - `primary` — dream role, highest weight in scoring
+  - `secondary` — good fit, strong match
+  - `adjacent` — stretch or exploratory
+
+  <Tip>
+    If the default archetypes don't match your career, ask Claude: "Change the archetypes to backend engineering roles." Claude will update both `config/profile.yml` and `modes/_shared.md` to match.
+  </Tip>
+</ParamField>
+
+### narrative
+
+Your professional story. Used in PDF summaries, LinkedIn outreach, STAR stories, and draft application answers.
+
+<ParamField path="body.narrative.headline" type="string" required>
+  A one-line professional headline (e.g., `"ML Engineer turned AI product builder"`).
+</ParamField>
+
+<ParamField path="body.narrative.exit_story" type="string" required>
+  Your transition narrative — what makes your background unique and what you're moving toward. This appears in the Professional Summary of your CV and in the first response of draft application answers.
+
+  ```yaml
+  exit_story: "Built and sold my SaaS after 5 years. Now focused on applied AI at scale."
+  ```
+</ParamField>
+
+<ParamField path="body.narrative.superpowers" type="string[]">
+  Your top 3–5 professional strengths. Used to frame CV bullets and application answers.
+
+  ```yaml
+  superpowers:
+    - "End-to-end ML pipelines"
+    - "Fast prototyping (idea to prod in 2 weeks)"
+    - "Cross-functional communication"
+  ```
+</ParamField>
+
+<ParamField path="body.narrative.proof_points" type="object[]">
+  Links to public projects, articles, or case studies with a measurable hero metric. These are offered as evidence in high-value applications and PDF summaries.
+
+  ```yaml
+  proof_points:
+    - name: "Project Alpha"
+      url: "https://yoursite.dev/project-alpha"
+      hero_metric: "Reduced inference latency 40%"
+    - name: "Open Source Tool"
+      url: "https://github.com/yourname/tool"
+      hero_metric: "2K+ GitHub stars"
+  ```
+
+  Each proof point has three fields:
+
+  - `name` — display name for the project or article
+  - `url` — public URL
+  - `hero_metric` — the single most impressive measurable outcome
+</ParamField>
+
+### compensation
+
+Your target and minimum compensation. Used in offer scoring (comp research block) and in salary negotiation scripts.
+
+<ParamField path="body.compensation.target_range" type="string" required>
+  Your target total compensation range (e.g., `"$150K-200K"`).
+</ParamField>
+
+<ParamField path="body.compensation.currency" type="string" required default="USD">
+  Currency code (e.g., `"USD"`, `"EUR"`, `"GBP"`).
+</ParamField>
+
+<ParamField path="body.compensation.minimum" type="string" required>
+  Your walk-away number — the minimum you will accept (e.g., `"$120K"`).
+</ParamField>
+
+<ParamField path="body.compensation.location_flexibility" type="string">
+  A plain-language description of your remote/on-site flexibility. Used in location scoring and form filling.
+
+  ```yaml
+  location_flexibility: "Remote preferred, 1 week/month on-site possible"
+  ```
+</ParamField>
+
+### location
+
+Your location and visa status. Used in the remote/hybrid scoring dimension and application forms.
+
+<ParamField path="body.location.country" type="string" required>
+  Your country of residence (e.g., `"United States"`).
+</ParamField>
+
+<ParamField path="body.location.city" type="string" required>
+  Your city (e.g., `"San Francisco"`).
+</ParamField>
+
+<ParamField path="body.location.timezone" type="string" required>
+  Your timezone abbreviation (e.g., `"PST"`, `"CET"`).
+</ParamField>
+
+<ParamField path="body.location.visa_status" type="string" required>
+  Your work authorization status (e.g., `"No sponsorship needed"`, `"EU citizen"`).
+</ParamField>
+
+### Full example
+
+```yaml
+candidate:
+  full_name: "Jane Smith"
+  email: "jane@example.com"
+  phone: "+1-555-0123"
+  location: "San Francisco, CA"
+  linkedin: "linkedin.com/in/janesmith"
+  portfolio_url: "https://janesmith.dev"
+  github: "github.com/janesmith"
+  twitter: "https://x.com/janesmith"
+
+target_roles:
+  primary:
+    - "Senior AI Engineer"
+    - "Staff ML Engineer"
+  archetypes:
+    - name: "AI/ML Engineer"
+      level: "Senior/Staff"
+      fit: "primary"
+    - name: "AI Product Manager"
+      level: "Senior"
+      fit: "secondary"
+    - name: "Solutions Architect"
+      level: "Mid-Senior"
+      fit: "adjacent"
+
+narrative:
+  headline: "ML Engineer turned AI product builder"
+  exit_story: "Built and sold my SaaS after 5 years. Now focused on applied AI at scale."
+  superpowers:
+    - "End-to-end ML pipelines"
+    - "Fast prototyping (idea to prod in 2 weeks)"
+    - "Cross-functional communication"
+  proof_points:
+    - name: "Project Alpha"
+      url: "https://janesmith.dev/project-alpha"
+      hero_metric: "Reduced inference latency 40%"
+    - name: "Open Source Tool"
+      url: "https://github.com/janesmith/tool"
+      hero_metric: "2K+ GitHub stars"
+
+compensation:
+  target_range: "$150K-200K"
+  currency: "USD"
+  minimum: "$120K"
+  location_flexibility: "Remote preferred, 1 week/month on-site possible"
+
+location:
+  country: "United States"
+  city: "San Francisco"
+  timezone: "PST"
+  visa_status: "No sponsorship needed"
+```
+
+---
+
+## portals.yml
+
+Copy the template to the project root:
+
+```bash
+cp templates/portals.example.yml portals.yml
+```
+
+`portals.yml` configures the portal scanner (`/career-ops scan`). It defines which companies to scan directly, which job boards to query, and which role titles to filter for.
+
+The default template includes 45+ pre-configured companies and 19 search queries across Ashby, Greenhouse, Lever, Wellfound, Workable, and RemoteFront.
+
+Key sections to customize:
+
+- **`title_filter.positive`** — keywords that must appear in a job title to be included (e.g., `["AI", "ML", "LLM", "Engineer"]`)
+- **`tracked_companies`** — list of companies with their portal type and direct URL
+- **`search_queries`** — job board queries with keywords and location filters
+
+<Tip>
+  Ask Claude to customize `portals.yml` for your roles: "Add these 5 companies to my portals" or "Update the title filter for backend engineering roles." Claude will edit the file directly.
+</Tip>
+
+---
+
+## Verify configuration
+
+After setting up all three files, run the verification scripts:
+
+```bash
+node cv-sync-check.mjs      # Checks CV and profile are consistent
+node verify-pipeline.mjs     # Checks pipeline integrity
+```
+
+Or use the npm shortcuts:
+
+```bash
+npm run sync-check
+npm run verify
+```
+
+If `cv-sync-check.mjs` reports warnings, Career-Ops will surface them at the start of your next session before running any evaluations.

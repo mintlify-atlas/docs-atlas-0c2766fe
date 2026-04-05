@@ -1,0 +1,144 @@
+---
+title: "Archetypes and scoring"
+description: "Archetypes are the core concept that determines how offers are evaluated, how CVs are framed, and which STAR stories are selected. Learn the default 6 archetypes and how to replace them with your own."
+---
+
+Every job offer that career-ops evaluates is first classified into an **archetype** — a role category that defines the evaluation lens. The archetype determines:
+
+- Which proof points to surface in the CV match analysis
+- How to reframe your Professional Summary in the PDF
+- Which STAR interview stories to prepare
+- How to weight the 10 scoring dimensions
+
+The archetypes live in `modes/_shared.md` and are fully editable. If the defaults don't match your career, ask Claude to replace them.
+
+---
+
+## Default archetypes
+
+The system ships with 6 archetypes optimized for AI/automation roles:
+
+| Archetype | Thematic axes | What they buy |
+|-----------|---------------|---------------|
+| **AI Platform / LLMOps Engineer** | Evaluation, observability, reliability, pipelines | Someone who puts AI in production with metrics |
+| **Agentic Workflows / Automation** | HITL, tooling, orchestration, multi-agent | Someone who builds reliable agent systems |
+| **Technical AI Product Manager** | GenAI/Agents, PRDs, discovery, delivery | Someone who translates business to AI product |
+| **AI Solutions Architect** | Hyperautomation, enterprise, integrations | Someone who designs end-to-end AI architectures |
+| **AI Forward Deployed Engineer** | Client-facing, fast delivery, prototyping | Someone who delivers AI solutions to clients fast |
+| **AI Transformation Lead** | Change management, adoption, org enablement | Someone who leads AI transformation in an org |
+
+---
+
+## Adaptive framing
+
+For each archetype, career-ops applies a different framing lens to the same CV. The table below shows what gets emphasized and which source files to draw from:
+
+| If the role is... | Emphasize | Proof point sources |
+|-------------------|-----------|---------------------|
+| Platform / LLMOps | Production systems builder, observability, evals, closed-loop | `article-digest.md` + `cv.md` |
+| Agentic / Automation | Multi-agent orchestration, HITL, reliability, cost | `article-digest.md` + `cv.md` |
+| Technical AI PM | Product discovery, PRDs, metrics, stakeholder management | `cv.md` + `article-digest.md` |
+| Solutions Architect | System design, integrations, enterprise-ready | `article-digest.md` + `cv.md` |
+| Forward Deployed Engineer | Fast delivery, client-facing, prototype to prod | `cv.md` + `article-digest.md` |
+| AI Transformation Lead | Change management, team enablement, adoption | `cv.md` + `article-digest.md` |
+
+The cross-cutting framing is **"Technical builder with real-world proof"**, adapted per archetype:
+
+- For PM: "builder who reduces uncertainty with prototypes then productionizes with discipline"
+- For FDE: "builder who delivers fast with observability and metrics from day 1"
+- For SA: "builder who designs end-to-end systems with real integration experience"
+- For LLMOps: "builder who puts AI in production with closed-loop quality systems"
+
+---
+
+## The scoring system
+
+Each offer is scored across **10 weighted dimensions** on a 1–5 scale. The result is a weighted average.
+
+The 10 dimensions cover areas such as archetype fit, seniority alignment, compensation match, remote flexibility, team quality, growth trajectory, and company strength. Scoring logic is defined in `modes/_shared.md` and `batch/batch-prompt.md`.
+
+<Warning>
+  A weighted average score **below 3.0/5** triggers an explicit warning. Career-ops will tell you this is a weak match and recommend skipping unless you have a specific reason to apply anyway.
+</Warning>
+
+This threshold exists because quality beats quantity. A well-targeted application to 5 companies beats a generic blast to 50.
+
+---
+
+## The exit narrative
+
+Every archetype evaluation uses your exit story from `config/profile.yml → narrative.exit_story`. This narrative appears in three places:
+
+1. **PDF Professional Summary** — bridges from your past to the JD domain: *"Now applying the same [skill] to [JD domain]."*
+2. **STAR stories** — references proof points from `article-digest.md` with the transition context
+3. **Draft application answers (Section G)** — the transition narrative appears in the first response
+
+When the JD uses words like "entrepreneurial", "ownership", "builder", or "end-to-end", career-ops treats your exit story as a top differentiator and increases its match weight.
+
+---
+
+## Customizing archetypes
+
+The archetype table in `modes/_shared.md` is the only file you need to edit. You can ask Claude to do it for you:
+
+<Tabs>
+  <Tab title="Backend engineering">
+    ```
+    "Change the archetypes to backend engineering roles"
+    ```
+    Claude will replace the 6 defaults with something like:
+    - Senior Backend Engineer
+    - Staff Platform Engineer
+    - Engineering Manager
+    - Site Reliability Engineer
+    - Backend Architect
+    - Developer Experience Engineer
+  </Tab>
+  <Tab title="Data engineering">
+    ```
+    "Change the archetypes to data engineering roles"
+    ```
+    Claude will replace the 6 defaults with something like:
+    - Senior Data Engineer
+    - Analytics Engineer
+    - Data Platform Engineer
+    - ML Data Engineer
+    - Data Architect
+    - Head of Data
+  </Tab>
+  <Tab title="Product management">
+    ```
+    "Change the archetypes to product management roles"
+    ```
+    Claude will replace the 6 defaults with something like:
+    - Senior Product Manager
+    - Technical Product Manager
+    - Staff Product Manager
+    - Group Product Manager
+    - Director of Product
+    - Head of Product
+  </Tab>
+</Tabs>
+
+After updating the archetypes, also update the **Adaptive Framing** table in `_shared.md` to map your specific projects and articles to each new archetype. Claude can do this too: *"Update the adaptive framing table to match my CV"*.
+
+<Note>
+  You can also adjust scoring weights for specific dimensions. Say: **"Increase the weight of remote flexibility in scoring"** and Claude will edit `modes/_shared.md` and `batch/batch-prompt.md`.
+</Note>
+
+---
+
+## Negotiation scripts
+
+`modes/_shared.md` also contains negotiation frameworks that career-ops uses when you reach the offer stage. The default scripts cover:
+
+**Salary expectations:**
+> "Based on market data for this role, I'm targeting [RANGE from profile.yml]. I'm flexible on structure — what matters is the total package and the opportunity."
+
+**Geographic discount pushback:**
+> "The roles I'm competitive for are output-based, not location-based. My track record doesn't change based on postal code."
+
+**When offered below target:**
+> "I'm comparing with opportunities in the [higher range]. I'm drawn to [company] because of [reason]. Can we explore [target]?"
+
+To customize these scripts for your situation, ask Claude: *"Update the negotiation scripts with my target range and geographic strategy"*.

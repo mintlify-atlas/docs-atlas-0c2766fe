@@ -1,0 +1,147 @@
+---
+title: "Batch processing"
+description: "Parallel evaluation of multiple offers using headless claude -p workers orchestrated by batch-runner.sh. Resumable via batch-state.tsv."
+---
+
+Batch mode processes multiple job offers in parallel. Each offer is delegated to a headless `claude -p` worker that runs the full evaluation pipeline (A-F blocks + PDF + tracker line) independently. The orchestrator manages state, parallelism, retries, and merges results when done.
+
+## Architecture
+
+```
+batch-runner.sh (orchestrator)
+  │
+  ├─ Offer 1: claude -p worker → report.md + PDF + tracker-line
+  ├─ Offer 2: claude -p worker → report.md + PDF + tracker-line
+  └─ Offer N: claude -p worker → report.md + PDF + tracker-line
+        │
+        └─ Fin: node merge-tracker.mjs → applications.md
+```
+
+Each worker is a headless `claude -p` instance with a clean 200K-token context. It receives `batch/batch-prompt.md` as a self-contained system prompt — the worker doesn't depend on any session state or the main Claude instance.
+
+There are two operating modes:
+
+**Mode A: Conductor (interactive)** — Claude with `--chrome` navigates portals in real time, reads JD text directly from the DOM, and dispatches workers for each listing.
+
+**Mode B: Standalone script** — `batch-runner.sh` processes a pre-populated `batch-input.tsv` file without requiring an active browser session.
+
+## Running batch mode
+
+```bash
+# Process all pending offers (sequential)
+batch/batch-runner.sh
+
+# Dry run: see what would be processed
+batch/batch-runner.sh --dry-run
+
+# Run 2 workers in parallel
+batch/batch-runner.sh --parallel 2
+
+# Retry only failed offers
+batch/batch-runner.sh --retry-failed
+
+# Start from offer ID 10 (skip earlier)
+batch/batch-runner.sh --start-from 10
+
+# Customize retry limit
+batch/batch-runner.sh --max-retries 3
+```
+
+<Warning>
+  After batch completes, always run `node merge-tracker.mjs` to merge the TSV additions into `data/applications.md`. The batch-runner.sh script runs this automatically at the end, but if it's interrupted, run it manually before querying your tracker.
+</Warning>
+
+## batch-input.tsv format
+
+Populate this file with the offers you want to process before running the script:
+
+```text
+id	url	source	notes
+1	https://jobs.ashbyhq.com/example/123	scan	from portal scan 2026-03-14
+2	https://boards.greenhouse.io/company/jobs/456	manual	referred by contact
+3	https://jobs.lever.co/another/789	scan	
+```
+
+| Column | Description |
+|--------|-------------|
+| `id` | Unique integer identifier for the offer in this batch |
+| `url` | Full URL to the job posting |
+| `source` | Where the URL came from (`scan`, `manual`, `pipeline`, etc.) |
+| `notes` | Optional free-text notes |
+
+## batch-state.tsv format
+
+The state file is auto-managed by the orchestrator. It enables resumability — re-running the script skips completed offers and retries failed ones up to the configured limit.
+
+```text
+id	url	status	started_at	completed_at	report_num	score	error	retries
+1	https://...	completed	2026-03-14T10:00:00Z	2026-03-14T10:04:23Z	042	4.2	-	0
+2	https://...	failed	2026-03-14T10:00:01Z	2026-03-14T10:01:05Z	-	-	URL returned 404	1
+3	https://...	pending	-	-	-	-	-	0
+```
+
+| Column | Values |
+|--------|--------|
+| `status` | `pending`, `processing`, `completed`, `failed` |
+| `report_num` | 3-digit zero-padded report number assigned to this offer |
+| `score` | Numeric score extracted from worker stdout, or `-` if not available |
+| `error` | First 200 characters of the error message if failed |
+| `retries` | Number of attempts made so far |
+
+## Worker output
+
+Each `claude -p` worker produces 4 artifacts:
+
+1. **Report `.md`** in `reports/{###}-{company-slug}-{YYYY-MM-DD}.md`
+2. **PDF** in `output/cv-candidate-{company}-{YYYY-MM-DD}.pdf`
+3. **Tracker TSV line** in `batch/tracker-additions/{id}.tsv`
+4. **JSON result** on stdout for the orchestrator to parse:
+
+```json
+{
+  "status": "completed",
+  "id": "1",
+  "report_num": "042",
+  "company": "Example Co",
+  "role": "Senior AI PM",
+  "score": 4.2,
+  "pdf": "output/cv-candidate-example-2026-03-14.pdf",
+  "report": "reports/042-example-co-2026-03-14.md",
+  "error": null
+}
+```
+
+## Parallelism and resumability
+
+- Workers are launched as background bash processes (`&`) and tracked by PID
+- The lock file `batch/batch-runner.pid` prevents two orchestrators from running simultaneously
+- If the orchestrator is killed mid-run, re-run the script — it reads `batch-state.tsv` and skips all completed offers
+- Each worker failure is isolated: a failed offer #3 doesn't affect offers #4–#10
+- Use `--retry-failed` to re-process only the offers that failed in a previous run
+
+## Error handling
+
+| Error | Recovery |
+|-------|----------|
+| URL inaccessible (404, redirect) | Worker fails → orchestrator marks `failed` → moves to next offer |
+| JD behind login | Worker attempts DOM read; if it fails → `failed` |
+| Portal changes layout | Worker adapts by reasoning about the HTML |
+| Worker crashes | Orchestrator marks `failed` → continues. Retry with `--retry-failed` |
+| Orchestrator killed | Re-run → reads state → skips completed |
+| PDF generation fails | Report `.md` is saved. PDF remains `❌` pending. |
+
+## File structure
+
+```text
+batch/
+  batch-input.tsv         # URLs to process (you populate this)
+  batch-state.tsv         # Processing progress (auto-managed, gitignored)
+  batch-runner.sh         # Orchestrator script
+  batch-prompt.md         # Self-contained system prompt for workers
+  logs/                   # One log file per offer (gitignored)
+  tracker-additions/      # One TSV line per offer (gitignored)
+```
+
+<Tip>
+  The `batch-prompt.md` is fully self-contained — it includes archetype definitions, the full A-F evaluation spec, ATS rules, PDF generation steps, and tracker format. Workers don't need access to the `modes/` files. This means you can run batch processing on any machine that has `claude` in PATH and access to your `cv.md`, `config/profile.yml`, and `templates/cv-template.html`.
+</Tip>

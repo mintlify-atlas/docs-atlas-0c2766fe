@@ -1,0 +1,231 @@
+---
+title: "Application tracker"
+description: "How career-ops tracks every evaluated offer: the canonical applications.md table, the pipeline.md URL inbox, and the TSV-based merge workflow for adding new entries."
+---
+
+## Overview
+
+Career-ops maintains two tracking files:
+
+| File | Purpose |
+|------|---------|
+| `data/applications.md` | Canonical tracker — every evaluated offer lives here |
+| `data/pipeline.md` | URL inbox — pending offers waiting to be evaluated |
+
+These two files work together: offers arrive in `pipeline.md`, get evaluated, and land in `applications.md` via the TSV merge workflow.
+
+---
+
+## data/applications.md — The canonical tracker
+
+`data/applications.md` is the single source of truth for your entire job search. Every evaluated offer has exactly one row here.
+
+### Table format
+
+```markdown
+# Applications Tracker
+
+| # | Date | Company | Role | Score | Status | PDF | Report | Notes |
+|---|------|---------|------|-------|--------|-----|--------|-------|
+| 1 | 2026-03-15 | Anthropic | Head of Applied AI | 4.5/5 | Applied | ✅ | [1](reports/001-anthropic-2026-03-15.md) | Strong LLMOps match |
+```
+
+**Column reference:**
+
+| Column | Format | Example |
+|--------|--------|---------|
+| `#` | Sequential integer | `42` |
+| `Date` | YYYY-MM-DD | `2026-03-15` |
+| `Company` | Short company name | `Anthropic` |
+| `Role` | Job title | `Head of Applied AI` |
+| `Score` | `X.X/5` | `4.5/5` |
+| `Status` | Canonical status (see below) | `Applied` |
+| `PDF` | ✅ or ❌ | `✅` |
+| `Report` | Markdown link to report file | `[42](reports/042-anthropic-2026-03-15.md)` |
+| `Notes` | One-line summary | `Strong LLMOps match` |
+
+### Canonical statuses
+
+Statuses are defined in `templates/states.yml` and must be used exactly as listed:
+
+| Status | When to use |
+|--------|-------------|
+| `Evaluated` | Report completed, pending application decision |
+| `Applied` | Application submitted |
+| `Responded` | Company has responded (not yet interview) |
+| `Interview` | Active interview process |
+| `Offer` | Offer received |
+| `Rejected` | Rejected by company |
+| `Discarded` | Discarded by candidate or offer closed |
+| `SKIP` | Doesn't fit — do not apply |
+
+<Warning>
+**Status field rules:**
+- No markdown bold (`**`) in the status field
+- No dates in the status field — use the date column
+- No extra text in the status field — use the notes column
+</Warning>
+
+---
+
+## The CRITICAL rule: never directly add new entries
+
+<Warning>
+**NEVER edit `applications.md` to ADD new entries.** New entries must go through the TSV merge workflow. Editing the file directly causes numbering conflicts, skips dedup checks, and bypasses status validation.
+</Warning>
+
+There is one exception: **you CAN edit `applications.md` to UPDATE** the status or notes of an existing entry. For example, changing `Evaluated` to `Applied` after submitting, or adding a follow-up note. That direct edit is expected and correct.
+
+| Action | Correct method |
+|--------|---------------|
+| Add a new evaluated offer | Write a TSV file → run `merge-tracker.mjs` |
+| Update status of existing entry | Edit `applications.md` directly |
+| Update notes of existing entry | Edit `applications.md` directly |
+
+---
+
+## File naming conventions
+
+### Report files
+
+Evaluation reports go in the `reports/` directory:
+
+```
+reports/{###}-{company-slug}-{YYYY-MM-DD}.md
+```
+
+- `{###}` — 3-digit zero-padded sequential number (e.g., `042`)
+- `{company-slug}` — lowercase, hyphenated company name (e.g., `anthropic`)
+- `{YYYY-MM-DD}` — evaluation date
+
+**Example:** `reports/042-anthropic-2026-03-15.md`
+
+<Note>
+All report files **must** include a `**URL:**` field in the report header, placed between the Score and PDF lines. This is required for the dashboard's URL enrichment strategy.
+</Note>
+
+### PDF files
+
+Generated CVs go in the `output/` directory (gitignored):
+
+```
+cv-candidate-{company-slug}-{YYYY-MM-DD}.pdf
+```
+
+**Example:** `output/cv-candidate-anthropic-2026-03-15.pdf`
+
+---
+
+## data/pipeline.md — The URL inbox
+
+`data/pipeline.md` holds URLs that have been discovered but not yet evaluated. It acts as a queue between the scanner and the evaluator.
+
+### Format
+
+```markdown
+- [ ] https://jobs.ashbyhq.com/anthropic/abc123 | Anthropic | Head of Applied AI
+- [ ] https://boards.greenhouse.io/openai/jobs/456 | OpenAI | LLMOps Engineer
+- [x] https://lever.co/retool/789 | Retool | AI Solutions Engineer
+```
+
+Each line follows this pattern:
+
+```
+- [ ] {url} | {company} | {title}
+```
+
+- `- [ ]` — unchecked = pending evaluation
+- `- [x]` — checked = already processed
+
+### Local job descriptions
+
+When a job URL is private or behind a login, the JD is saved locally and referenced with the `local:` prefix:
+
+```markdown
+- [ ] local:jds/anthropic-head-of-applied-ai.md | Anthropic | Head of Applied AI
+```
+
+Local JDs are stored in `jds/{company}-{role-slug}.md`.
+
+---
+
+## TSV format for tracker additions
+
+When an offer is evaluated, a TSV file is written to `batch/tracker-additions/` before being merged into `applications.md`. This decouples evaluation from tracker writes, enabling safe parallel batch processing.
+
+### File naming
+
+```
+batch/tracker-additions/{num}-{company-slug}.tsv
+```
+
+**Example:** `batch/tracker-additions/042-anthropic.tsv`
+
+### Column format
+
+Each file contains a single line with 9 tab-separated columns:
+
+```text
+{num}	{date}	{company}	{role}	{status}	{score}/5	{pdf_emoji}	[{num}](reports/{num}-{slug}-{date}.md)	{note}
+```
+
+**Column order (important — status comes BEFORE score in the TSV):**
+
+| Col | Field | Format | Example |
+|-----|-------|--------|---------|
+| 1 | `num` | Integer | `42` |
+| 2 | `date` | YYYY-MM-DD | `2026-03-15` |
+| 3 | `company` | Short name | `Anthropic` |
+| 4 | `role` | Job title | `Head of Applied AI` |
+| 5 | `status` | Canonical status | `Evaluated` |
+| 6 | `score` | `X.X/5` | `4.5/5` |
+| 7 | `pdf` | Emoji | `✅` |
+| 8 | `report` | Markdown link | `[42](reports/042-anthropic-2026-03-15.md)` |
+| 9 | `notes` | One-line summary | `Strong LLMOps match` |
+
+<Note>
+The TSV has **status before score** (columns 5 and 6), but `applications.md` has **score before status**. The merge script handles this column swap automatically.
+</Note>
+
+---
+
+## The merge workflow
+
+<Steps>
+  <Step title="Write the TSV">
+    After evaluating an offer, write the tracker addition to `batch/tracker-additions/{num}-{company-slug}.tsv`. One file per evaluation.
+  </Step>
+  <Step title="Run the merge">
+    ```bash
+    node merge-tracker.mjs
+    # or
+    npm run merge
+    ```
+
+    The script reads all `.tsv` files in `batch/tracker-additions/`, inserts them into `applications.md`, and moves the processed files to `batch/tracker-additions/merged/`.
+  </Step>
+  <Step title="Verify (optional)">
+    ```bash
+    node verify-pipeline.mjs
+    # or
+    npm run verify
+    ```
+
+    Checks that all statuses are canonical, no duplicates exist, and all report links resolve.
+  </Step>
+</Steps>
+
+### What the merge script does
+
+- **Deduplication:** checks for duplicates by report number, entry number, and company+role fuzzy match before inserting
+- **In-place update:** if a duplicate is found with a higher score, updates the existing entry rather than inserting a new one
+- **Status validation:** rejects non-canonical statuses with a warning, defaulting to `Evaluated`
+- **Column swap:** handles the status/score column order difference between TSV and `applications.md` automatically
+
+```bash
+# Dry run — preview changes without writing
+node merge-tracker.mjs --dry-run
+
+# Merge and immediately verify
+node merge-tracker.mjs --verify
+```

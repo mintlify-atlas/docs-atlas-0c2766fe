@@ -1,80 +1,163 @@
 ---
-title: "Quickstart"
-description: "Start building awesome documentation in minutes"
+title: "Quick start"
+description: "Set up Career-Ops and run your first job evaluation in 5 steps."
 ---
 
-## Get started in three steps
+## Prerequisites
 
-Get your documentation site running locally and make your first customization.
+- [Claude Code](https://claude.ai/code) installed and authenticated
+- Node.js 18 or later
+- Go 1.21 or later (optional, required only for the dashboard TUI)
 
-### Step 1: Set up your local environment
+## Setup
 
-<AccordionGroup>
-  <Accordion icon="copy" title="Clone your docs locally">
-    During the onboarding process, you created a GitHub repository with your docs content if you didn't already have one. You can find a link to this repository in your [dashboard](https://dashboard.mintlify.com).
-    
-    To clone the repository locally so that you can make and preview changes to your docs, follow the [Cloning a repository](https://docs.github.com/en/repositories/creating-and-managing-repositories/cloning-a-repository) guide in the GitHub docs.
-  </Accordion>
-  <Accordion icon="rectangle-terminal" title="Start the preview server">
-    1. Install the Mintlify CLI: `npm i -g mint`
-    2. Navigate to your docs directory and run: `mint dev`
-    3. Open `http://localhost:3000` to see your docs live!
-    
-    <Tip>Your preview updates automatically as you edit files.</Tip>
-  </Accordion>
-</AccordionGroup>
+<Steps>
+  <Step title="Clone and install">
+    Clone the repository, install Node.js dependencies, and install Playwright's Chromium browser for PDF generation.
 
-### Step 2: Deploy your changes
+    ```bash
+    git clone https://github.com/santifer/career-ops.git
+    cd career-ops
+    npm install
+    npx playwright install chromium
+    ```
 
-<AccordionGroup>
-  <Accordion icon="github" title="Install our GitHub app">
-    Install the Mintlify GitHub app from your [dashboard](https://dashboard.mintlify.com/settings/organization/github-app).
-    
-    Our GitHub app automatically deploys your changes to your docs site, so you don't need to manage deployments yourself.
-</Accordion>
-<Accordion icon="palette" title="Update your site name and colors">
-    For a first change, let's update the name and colors of your docs site.
+    Playwright is required for PDF generation and for verifying whether job postings are still active.
+  </Step>
 
-    1. Open `docs.json` in your editor.
-    2. Change the `"name"` field to your project name.
-    3. Update the `"colors"` to match your brand.
-    4. Save and see your changes instantly at `http://localhost:3000`.
+  <Step title="Configure your profile">
+    Copy the profile template and fill in your details.
 
-    <Tip>Try changing the primary color to see an immediate difference!</Tip>
-  </Accordion>
-</AccordionGroup>
+    ```bash
+    cp config/profile.example.yml config/profile.yml
+    ```
 
-### Step 3: Go live
+    Open `config/profile.yml` and update it with your name, email, target roles, narrative, proof points, and compensation range. See [Configuration](/configuration) for the full field reference.
 
-<Accordion icon="rocket" title="Publish your docs">
-  1. Commit and push your changes.
-  2. Your docs will update and be live in moments!
-</Accordion>
+    <Tip>
+      You can also open Claude Code and ask: "Update my profile with this CV I'm pasting." Claude will read your input and fill in `config/profile.yml` for you.
+    </Tip>
+  </Step>
 
-## Next steps
+  <Step title="Add your CV">
+    Create `cv.md` in the project root with your full CV in markdown format. This file is the single source of truth for all evaluations and PDF generation — Career-Ops reads it at evaluation time and never hardcodes metrics.
 
-Now that you have your docs running, explore these key features:
+    ```markdown
+    # Your Name
 
-<CardGroup cols={2}>
+    ## Summary
 
-<Card title="Write Content" icon="pen-to-square" href="/essentials/markdown">
-  Learn MDX syntax and start writing your documentation.
-</Card>
+    Two or three sentences describing your background and what you're looking for.
 
-<Card title="Customize style" icon="palette" href="/essentials/settings">
-  Make your docs match your brand perfectly.
-</Card>
+    ## Experience
 
-<Card title="Add code examples" icon="square-code" href="/essentials/code">
-  Include syntax-highlighted code blocks.
-</Card>
+    ### Job Title — Company (Year–Year)
 
-<Card title="API documentation" icon="code" href="/api-reference/introduction">
-  Auto-generate API docs from OpenAPI specs.
-</Card>
+    - Bullet points with measurable outcomes
 
-</CardGroup>
+    ## Projects
+
+    ### Project Name
+
+    - What you built, what it achieved
+
+    ## Education
+
+    ### Degree — Institution (Year)
+
+    ## Skills
+
+    Python, Go, LLMs, Playwright, ...
+    ```
+
+    Optionally, create `article-digest.md` with proof points from portfolio projects, articles, or case studies. When present, Career-Ops uses it to add more precise metrics to evaluations and PDFs.
+  </Step>
+
+  <Step title="Configure portals">
+    Copy the portal scanner template to the project root.
+
+    ```bash
+    cp templates/portals.example.yml portals.yml
+    ```
+
+    The default configuration includes 45+ pre-configured companies (Anthropic, OpenAI, ElevenLabs, Retool, n8n, and more) and 19 search queries across Ashby, Greenhouse, Lever, Wellfound, Workable, and RemoteFront.
+
+    Edit `portals.yml` to:
+    - Update `title_filter.positive` with keywords matching your target roles
+    - Add companies you want to track in `tracked_companies`
+    - Customize `search_queries` for your preferred job boards
+  </Step>
+
+  <Step title="Launch">
+    Open Claude Code in the project directory.
+
+    ```bash
+    claude
+    ```
+
+    Then paste a job URL or job description directly into the chat. Career-Ops auto-detects it and runs the full pipeline: archetype detection → A-F evaluation → PDF generation → tracker entry.
+
+    You can also run explicit commands:
+
+    ```
+    /career-ops              → Show all available commands
+    /career-ops scan         → Scan portals for new offers
+    /career-ops pdf          → Generate an ATS-optimized CV
+    /career-ops batch        → Batch evaluate multiple offers
+    /career-ops tracker      → View application status
+    ```
+  </Step>
+</Steps>
+
+## Onboarding check
+
+On every session start, Career-Ops silently checks for three required files:
+
+| File | Status |
+|------|--------|
+| `cv.md` | Required |
+| `config/profile.yml` | Required |
+| `portals.yml` | Recommended |
+
+If any are missing, Career-Ops enters onboarding mode and guides you through creating them before doing anything else. You will not be able to run evaluations or scans until the required files are in place.
+
+## Verify your setup
+
+After completing setup, run these two verification scripts to confirm everything is configured correctly:
+
+<CodeGroup>
+
+```bash cv-sync-check
+node cv-sync-check.mjs
+```
+
+```bash verify-pipeline
+node verify-pipeline.mjs
+```
+
+</CodeGroup>
+
+`cv-sync-check.mjs` checks that your CV and profile are in sync. `verify-pipeline.mjs` checks pipeline integrity — report links, tracker columns, status canonicality, and dedup state.
+
+You can also run both via the npm scripts defined in `package.json`:
+
+```bash
+npm run sync-check
+npm run verify
+```
+
+## Build the dashboard (optional)
+
+If you have Go 1.21+ installed, build the terminal UI to browse your pipeline visually.
+
+```bash
+cd dashboard
+go build -o career-dashboard .
+./career-dashboard
+```
+
+The dashboard provides 6 filter tabs, 4 sort modes, grouped and flat view, lazy-loaded report previews, and inline status updates.
 
 <Note>
-  **Need help?** See our [full documentation](https://mintlify.com/docs) or join our [community](https://mintlify.com/community).
+  The system is designed to be customized by Claude. Archetypes, scoring weights, negotiation scripts, portal lists, and the CV template all live in plain files that Claude reads and writes. Ask Claude to change anything — it knows exactly what to edit.
 </Note>

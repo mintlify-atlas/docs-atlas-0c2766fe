@@ -1,0 +1,171 @@
+---
+title: "CV template"
+description: "templates/cv-template.html is the HTML template for PDF generation. It uses Space Grotesk and DM Sans with an ATS-optimized single-column layout. Learn the design tokens, section order, and all template placeholders."
+---
+
+`templates/cv-template.html` is the HTML source used by Playwright to generate ATS-optimized PDF CVs. Every generated CV is built by filling in the `{{PLACEHOLDER}}` variables and running `node generate-pdf.mjs`.
+
+<Note>
+  You should not need to edit the template for a standard job search. The template is designed to work out of the box. Customize only if you want to change colors, fonts, or layout.
+</Note>
+
+---
+
+## Design tokens
+
+### Typography
+
+| Element | Font | Weight | Size |
+|---------|------|--------|------|
+| Candidate name (header) | Space Grotesk | 700 | 24px |
+| Section headers | Space Grotesk | 600 | 13px |
+| Company names | Space Grotesk | 600 | 12px |
+| Project titles | Space Grotesk | 600 | 11px |
+| Body text | DM Sans | 400–500 | 11px |
+| Bullet points | DM Sans | 400 | 10.5px |
+| Contact row | DM Sans | 400 | 10px |
+
+Both fonts are **self-hosted** in the `fonts/` directory (`space-grotesk-latin.woff2`, `space-grotesk-latin-ext.woff2`, `dm-sans-latin.woff2`, `dm-sans-latin-ext.woff2`). No external font requests — the PDF renders identically offline.
+
+### Colors
+
+| Token | Value | Used for |
+|-------|-------|----------|
+| Cyan primary | `hsl(187, 74%, 32%)` | Section headers, competency tag borders |
+| Purple accent | `hsl(270, 70%, 45%)` | Company names, project titles, education org names |
+| Body text | `#1a1a2e` | Base text color |
+| Secondary text | `#333` to `#555` | Body paragraphs, contact row |
+| Background | `#ffffff` | Page background (pure white) |
+
+### Layout
+
+- **Single-column** — no sidebars or parallel columns (required for ATS parsing)
+- **Margins**: `0.6in`
+- **Page width**: set via `{{PAGE_WIDTH}}` — `8.5in` for US letter, `210mm` for A4
+- **Line height**: `1.5` for body text
+
+---
+
+## Header design
+
+The header uses three stacked elements:
+
+1. **Candidate name** in Space Grotesk 24px bold
+2. **Gradient line** — a 2px bar: `linear-gradient(to right, hsl(187,74%,32%), hsl(270,70%,45%))`
+3. **Contact row** — email, LinkedIn, portfolio URL, location in DM Sans 10px
+
+All links in the contact row and throughout the document use `white-space: nowrap` so URLs never break across lines.
+
+---
+
+## Section order
+
+The section order is optimized for a **"6-second recruiter scan"** — the most important content appears at the top where the eye lands first:
+
+<Steps>
+  <Step title="Header">
+    Candidate name, gradient line, contact row (email · LinkedIn · portfolio · location)
+  </Step>
+  <Step title="Professional Summary">
+    3–4 lines, keyword-dense, tailored to the JD. Includes the exit narrative bridge and URLs to relevant case studies in the first paragraph.
+  </Step>
+  <Step title="Core Competencies">
+    6–8 keyword phrases in a flex-wrap grid. Tags use the cyan background with a border. Sourced directly from JD requirements.
+  </Step>
+  <Step title="Work Experience">
+    Reverse chronological. Company names in purple, bullets reordered by relevance to the specific JD.
+  </Step>
+  <Step title="Projects">
+    Top 3–4 most relevant projects, selected per JD. Project titles in purple with an optional cyan badge.
+  </Step>
+  <Step title="Education & Certifications">
+    Degrees and certifications. Institution names in purple accent.
+  </Step>
+  <Step title="Skills">
+    Languages, tools, and technical categories in a flex-wrap grid.
+  </Step>
+</Steps>
+
+---
+
+## Template placeholders
+
+All placeholders follow the `{{PLACEHOLDER}}` convention. Claude fills these when generating a PDF via `/career-ops pdf`.
+
+| Placeholder | Source | Description |
+|-------------|--------|-------------|
+| `{{LANG}}` | JD language | `en` or `es` — sets the `<html lang>` attribute |
+| `{{PAGE_WIDTH}}` | Company location | `8.5in` (US/Canada) or `210mm` (rest of world) |
+| `{{NAME}}` | `profile.yml` | Candidate full name |
+| `{{EMAIL}}` | `profile.yml` | Email address |
+| `{{LINKEDIN_URL}}` | `profile.yml` | Full LinkedIn URL |
+| `{{LINKEDIN_DISPLAY}}` | `profile.yml` | Display text for LinkedIn link |
+| `{{PORTFOLIO_URL}}` | `profile.yml` | Portfolio URL (may use `/es` variant for Spanish JDs) |
+| `{{PORTFOLIO_DISPLAY}}` | `profile.yml` | Display text for portfolio link |
+| `{{LOCATION}}` | `profile.yml` | City and region |
+| `{{SECTION_SUMMARY}}` | JD language | `"Professional Summary"` or `"Resumen Profesional"` |
+| `{{SUMMARY_TEXT}}` | Generated | Keyword-injected summary tailored to the JD |
+| `{{SECTION_COMPETENCIES}}` | JD language | `"Core Competencies"` or `"Competencias Core"` |
+| `{{COMPETENCIES}}` | Generated | `<span class="competency-tag">keyword</span>` × 6–8 |
+| `{{SECTION_EXPERIENCE}}` | JD language | `"Work Experience"` or `"Experiencia Laboral"` |
+| `{{EXPERIENCE}}` | Generated | HTML for each role with reordered bullets |
+| `{{SECTION_PROJECTS}}` | JD language | `"Projects"` or `"Proyectos"` |
+| `{{PROJECTS}}` | Generated | HTML for top 3–4 relevant projects |
+| `{{SECTION_EDUCATION}}` | JD language | `"Education"` or `"Formación"` |
+| `{{EDUCATION}}` | Generated | HTML for degrees |
+| `{{SECTION_CERTIFICATIONS}}` | JD language | `"Certifications"` or `"Certificaciones"` |
+| `{{CERTIFICATIONS}}` | Generated | HTML for certifications |
+| `{{SECTION_SKILLS}}` | JD language | `"Skills"` or `"Competencias"` |
+| `{{SKILLS}}` | Generated | HTML for skills list |
+
+---
+
+## ATS rules
+
+The template is designed to pass automated parsing by ATS systems:
+
+- **Single-column layout** — no sidebars or multi-column grids
+- **Standard section headers** — "Professional Summary", "Work Experience", "Education", "Skills", "Certifications", "Projects"
+- **No text in images or SVGs** — all text is selectable HTML
+- **No critical content in PDF headers/footers** — ATS parsers typically ignore those regions
+- **UTF-8 encoding** — fully selectable text, never rasterized
+- **No nested tables** — clean flat structure
+- **Keywords distributed strategically** — top 5 in Summary, first bullet of each role, Skills section
+
+---
+
+## Keyword injection ethics
+
+Career-ops only reformulates real experience using the vocabulary of the JD. It never invents skills or metrics.
+
+Examples of legitimate reformulation:
+
+| Original in CV | JD uses | Rewritten as |
+|----------------|---------|--------------|
+| `"LLM workflows with retrieval"` | `"RAG pipelines"` | `"RAG pipeline design and LLM orchestration workflows"` |
+| `"observability, evals, error handling"` | `"MLOps"` | `"MLOps and observability: evals, error handling, cost monitoring"` |
+| `"collaborated with team"` | `"stakeholder management"` | `"stakeholder management across engineering, operations, and business"` |
+
+<Warning>
+  Claude will never add a skill the candidate does not have. If a JD requires a technology not present anywhere in `cv.md` or `article-digest.md`, it will be flagged as a gap — not silently injected.
+</Warning>
+
+---
+
+## Customizing the template
+
+To change colors or fonts, edit the CSS inside `templates/cv-template.html`:
+
+```html
+/* Change cyan primary */
+color: hsl(187, 74%, 32%);  /* → replace with your color */
+
+/* Change purple accent */
+color: hsl(270, 70%, 45%);  /* → replace with your color */
+```
+
+If you switch fonts, replace the `.woff2` files in `fonts/` and update the `@font-face` declarations at the top of the `<style>` block to point to the new files.
+
+<Tip>
+  You can ask Claude to make visual changes: **"Change the CV template to use a blue accent instead of purple"** and it will update the CSS values for you.
+</Tip>

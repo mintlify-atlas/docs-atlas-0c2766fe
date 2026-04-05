@@ -1,0 +1,291 @@
+---
+title: "Pipeline integrity"
+description: "How career-ops keeps applications.md as a reliable single source of truth: five maintenance scripts for merging, verifying, deduplicating, normalizing, and validating the pipeline."
+---
+
+## Why integrity matters
+
+`data/applications.md` is the single source of truth for your entire job search. The dashboard reads it, the batch system writes to it, and every evaluation leaves a record in it. If the file has duplicates, non-canonical statuses, or broken report links, every downstream operation — filtering, scoring, reporting — produces wrong results.
+
+The five maintenance scripts exist to keep the file clean automatically. Run them after batch evaluations, after manual edits, and before making decisions based on pipeline state.
+
+---
+
+## The five maintenance scripts
+
+### 1. merge-tracker.mjs
+
+Merges pending TSV additions from `batch/tracker-additions/` into `applications.md`.
+
+```bash
+node merge-tracker.mjs
+# or
+npm run merge
+```
+
+**What it does:**
+- Reads all `.tsv` files in `batch/tracker-additions/`
+- Checks for duplicates (by report number, entry number, and company+role fuzzy match)
+- Inserts new entries after the table header
+- Updates existing entries in-place when a re-evaluation has a higher score
+- Moves processed files to `batch/tracker-additions/merged/`
+- Validates statuses against canonical values from `templates/states.yml`
+
+**Options:**
+
+```bash
+node merge-tracker.mjs --dry-run    # Preview without writing
+node merge-tracker.mjs --verify     # Merge, then run verify-pipeline automatically
+```
+
+**Supported TSV formats:**
+- 9-column: `num\tdate\tcompany\trole\tstatus\tscore\tpdf\treport\tnotes`
+- 8-column: same without the notes column
+- Pipe-delimited markdown table row: `| col | col | ... |`
+
+---
+
+### 2. verify-pipeline.mjs
+
+Health check for `applications.md`. Run this after any batch of evaluations to confirm the file is clean.
+
+```bash
+node verify-pipeline.mjs
+# or
+npm run verify
+```
+
+**Checks performed:**
+
+| Check | What is verified |
+|-------|-----------------|
+| Canonical statuses | All status values match `templates/states.yml` (no bold, no dates, no aliases) |
+| Duplicates | No two entries share the same company+role |
+| Report links | Every `[N](reports/...)` link points to an existing file |
+| Score format | All scores match `X.X/5`, `N/A`, or `DUP` |
+| Row format | Every data row has at least 9 pipe-delimited columns |
+| Pending TSVs | No unmerged `.tsv` files remain in `batch/tracker-additions/` |
+| Bold in scores | No `**` markdown in the score field |
+
+**Exit codes:**
+- `0` — clean (zero errors)
+- `1` — one or more errors found
+
+**Example output:**
+
+```text
+📊 Checking 127 entries in applications.md
+
+✅ All statuses are canonical
+✅ No exact duplicates found
+✅ All report links valid
+✅ All scores valid
+✅ All rows properly formatted
+✅ No pending TSVs
+✅ No bold in scores
+
+==================================================
+📊 Pipeline Health: 0 errors, 0 warnings
+🟢 Pipeline is clean!
+```
+
+---
+
+### 3. dedup-tracker.mjs
+
+Removes duplicate entries from `applications.md` by grouping on normalized company + fuzzy role match.
+
+```bash
+node dedup-tracker.mjs
+# or
+npm run dedup
+```
+
+**What it does:**
+- Groups entries by normalized company name
+- Within each company group, identifies role clusters using fuzzy word matching (≥2 significant words in common)
+- Keeps the entry with the highest score
+- If a removed entry had a more advanced status (e.g., `Interview` vs `Evaluated`), promotes the kept entry's status
+- Retains only the keeper's notes (removed entries' notes are discarded)
+- Creates a `.bak` backup before writing
+
+**Status advancement order** (higher = kept during promotion):
+
+```
+SKIP / Discarded → Rejected → Evaluated → Applied → Responded → Interview → Offer
+```
+
+```bash
+node dedup-tracker.mjs --dry-run    # Preview removals without writing
+```
+
+<Note>
+`dedup-tracker.mjs` creates `applications.md.bak` before modifying the file. If the result looks wrong, restore from the backup before the next run overwrites it.
+</Note>
+
+---
+
+### 4. normalize-statuses.mjs
+
+Maps all non-canonical status values to their canonical equivalents and strips disallowed formatting.
+
+```bash
+node normalize-statuses.mjs
+# or
+npm run normalize
+```
+
+**What it does:**
+- Strips markdown bold (`**`) from the status field
+- Strips dates embedded in the status field (e.g., `Aplicado 2026-03-12` → `Applied`)
+- Maps aliases and informal values to canonical statuses
+- Moves `DUPLICADO`/repost markers to the notes column
+- Strips markdown bold from the score field as a side effect
+
+**Alias mapping (selected examples):**
+
+| Raw value | Canonical |
+|-----------|-----------|
+| `enviada`, `aplicada`, `sent` | `Applied` |
+| `cerrada`, `descartada`, `cancelada` | `Discarded` |
+| `rechazada` | `Rejected` |
+| `condicional`, `hold`, `monitor`, `evaluar`, `verificar` | `Evaluated` |
+| `geo blocker` | `SKIP` |
+| `no aplicar`, `no_aplicar`, `skip` | `SKIP` |
+| `DUPLICADO …`, `repost …` | `Discarded` (value moved to notes) |
+
+```bash
+node normalize-statuses.mjs --dry-run    # Preview changes without writing
+```
+
+<Note>
+Unknown statuses that cannot be mapped are flagged with a warning and left unchanged. Review the output and fix them manually or add the alias to the script.
+</Note>
+
+---
+
+### 5. cv-sync-check.mjs
+
+Validates the consistency of your career-ops setup. Catches missing required files and stale data that would silently degrade evaluation quality.
+
+```bash
+node cv-sync-check.mjs
+# or
+npm run sync-check
+```
+
+**What it checks:**
+
+| Check | Condition |
+|-------|-----------|
+| `cv.md` exists | Required for evaluation; warns if shorter than 100 characters |
+| `config/profile.yml` exists | Required for personalization; warns if still contains example data |
+| No hardcoded metrics | Scans `modes/_shared.md` and `batch/batch-prompt.md` for literal numbers that should be read from `cv.md` |
+| `article-digest.md` freshness | Warns if the file hasn't been updated in 30+ days |
+
+**Exit codes:**
+- `0` — all checks passed (warnings are non-fatal)
+- `1` — one or more errors (missing required files)
+
+---
+
+## npm script aliases
+
+All five scripts are available as npm aliases:
+
+```bash
+npm run merge        # node merge-tracker.mjs
+npm run verify       # node verify-pipeline.mjs
+npm run normalize    # node normalize-statuses.mjs
+npm run dedup        # node dedup-tracker.mjs
+npm run sync-check   # node cv-sync-check.mjs
+```
+
+---
+
+## scan-history.tsv
+
+The scanner writes every URL it encounters to `data/scan-history.tsv` to prevent re-evaluating the same offer across multiple scan runs.
+
+### Format
+
+```text
+url	first_seen	portal	title	company	status
+https://jobs.ashbyhq.com/anthropic/abc	2026-02-10	Ashby — AI PM	Head of Applied AI	Anthropic	added
+https://boards.greenhouse.io/openai/456	2026-02-10	Greenhouse — SA	Junior Dev	BigCo	skipped_title
+https://lever.co/retool/789	2026-02-10	Ashby — AI PM	SA AI	OldCo	skipped_dup
+```
+
+### Columns
+
+| Column | Description |
+|--------|-------------|
+| `url` | Full job posting URL |
+| `first_seen` | Date first encountered (YYYY-MM-DD) |
+| `portal` | Scanner query name that found it |
+| `title` | Job title from the posting |
+| `company` | Company name |
+| `status` | Disposition (see below) |
+
+### Status values
+
+| Value | Meaning |
+|-------|---------|
+| `added` | Added to `pipeline.md` for evaluation |
+| `skipped_title` | Filtered out — title didn't match `title_filter.positive` |
+| `skipped_dup` | Skipped — URL already seen in a previous scan |
+
+The dashboard's URL enrichment also reads `scan-history.tsv` as a fallback to associate job URLs with tracker entries when the report file doesn't contain a `**URL:**` header.
+
+---
+
+## Pipeline integrity rules
+
+These rules are enforced by the scripts and must be followed by all evaluation modes:
+
+1. **NEVER edit `applications.md` to add new entries.** Write a TSV to `batch/tracker-additions/` and run `merge-tracker.mjs`.
+2. **You CAN edit `applications.md` to update** the status or notes of an existing entry.
+3. **All reports must include `**URL:**`** in the header (between Score and PDF lines).
+4. **All statuses must be canonical** (per `templates/states.yml`). No bold, no dates, no aliases.
+
+---
+
+## Recommended post-batch workflow
+
+<Steps>
+  <Step title="Evaluate offers">
+    Run the batch pipeline or evaluate individual offers. Each evaluation writes a `.tsv` file to `batch/tracker-additions/`.
+  </Step>
+  <Step title="Merge">
+    ```bash
+    npm run merge
+    ```
+
+    Inserts all pending TSV additions into `applications.md` and moves them to `merged/`.
+  </Step>
+  <Step title="Verify">
+    ```bash
+    npm run verify
+    ```
+
+    Confirms zero errors. If errors appear, run normalize or dedup as appropriate.
+  </Step>
+  <Step title="Normalize (if needed)">
+    ```bash
+    npm run normalize
+    ```
+
+    Run if `verify` found non-canonical statuses.
+  </Step>
+  <Step title="Dedup (if needed)">
+    ```bash
+    npm run dedup
+    ```
+
+    Run if `verify` found duplicate company+role entries.
+  </Step>
+</Steps>
+
+<Tip>
+Use `npm run merge -- --verify` to run both merge and verify in one step. The merge script accepts `--verify` as a flag that automatically triggers `verify-pipeline.mjs` after merging.
+</Tip>
